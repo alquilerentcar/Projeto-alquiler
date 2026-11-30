@@ -10,7 +10,7 @@ const token=new URLSearchParams(location.hash.slice(1)).get('c')||'';
 const DOCS=[['cnh','CNH'],['rg','RG'],['comprovante','comprovante de residência']],TIPOS={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
 let convite=null;const enviados={};
 
-function mostrarAviso(icone,titulo,texto){form.hidden=true;aviso.hidden=false;aviso.className='cp-cartao cp-ok';aviso.replaceChildren();
+function mostrarAviso(icone,titulo,texto){form.hidden=true;$('#cp-sub').textContent='';aviso.hidden=false;aviso.className='cp-cartao cp-ok';aviso.replaceChildren();
  const i=document.createElement('div');i.className='cp-icone';i.textContent=icone;const h=document.createElement('h2');h.textContent=titulo;const p=document.createElement('p');p.textContent=texto;aviso.append(i,h,p);}
 
 async function abrir(){

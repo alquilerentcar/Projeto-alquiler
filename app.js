@@ -4,6 +4,7 @@ import {bindClientFields} from './cadastro-fields.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
+import {montarConvites} from './cadastro-convites.mjs?v=20261130';
 
 const SUPABASE_URL = "https://xtelzwclrzzlsqjecscl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3";
@@ -16,7 +17,8 @@ await requireAuth(supabase);
 bindLogout(supabase);
 
 const $ = (selector) => document.querySelector(selector);
-const state = { clients: [], editing: null, loading: false };
+const state = { clients: [], editing: null, loading: false, convite: null };
+let convites = null;
 const fields = [
   "tipo_pessoa", "nome_completo", "nome_fantasia", "cpf", "cnpj",
   "data_nascimento", "rg", "cnh", "nacionalidade", "profissao", "inscricao_estadual", "estado_civil", "email",
@@ -151,6 +153,8 @@ function refreshPersonType() {
 
 function openClient(client = null) {
   state.editing = client;
+  state.convite = null;
+  document.querySelector('#client-dialog .cadastro-convite-docs')?.remove();
   const form = $("#client-form");
   form.reset();
   for (const field of fields) {
@@ -243,6 +247,12 @@ async function saveClient(event) {
     if (file && !types.includes(file.type)) return notify(`Formato não aceito para ${folder}.`, true);
     if (file && file.size > 10 * 1024 * 1024) return notify(`O arquivo de ${folder} excede 10 MB.`, true);
   }
+  // Cadastro que veio pelo link: os documentos enviados pela pessoa entram no cadastro (se não escolheram outro arquivo).
+  const convite = !state.editing ? state.convite : null;
+  if (convite) {
+    try { const extras = await convites.arquivos(convite); for (const [input, file] of Object.entries(extras)) if (!files[input]) files[input] = file; }
+    catch (error) { return notify(`Não foi possível buscar os documentos enviados pelo link: ${errorText(error)}`, true); }
+  }
   const wasNew = !state.editing;
   $("#save-button").disabled = true;
   $("#save-button").textContent = "Salvando…";
@@ -257,8 +267,12 @@ async function saveClient(event) {
     state.editing = result.data;
     try { await uploadDocuments(result.data, files); }
     catch (error) { notify(`Cliente salvo, mas houve erro no documento: ${errorText(error)}`, true); await loadClients(); return; }
+    if (convite) {
+      try { await convites.concluir(convite, result.data); state.convite = null; }
+      catch (error) { notify(`Locatário salvo, mas o cadastro do link não foi marcado como aprovado: ${errorText(error)}`, true); await loadClients(); return; }
+    }
     $("#client-dialog").close();
-    notify(wasNew ? "Cliente adicionado." : "Cliente atualizado.");
+    notify(convite ? "Cadastro do link aprovado: locatário adicionado." : wasNew ? "Cliente adicionado." : "Cliente atualizado.");
     await loadClients();
   } catch (error) {
     notify(errorText(error), true);
@@ -312,6 +326,19 @@ async function init() {
   $("#cancel-button").addEventListener("click",clientGuard.requestClose);
   document.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => openDocument(button.dataset.open)));
   await loadClients(false);
+  // Link de cadastro do locatário: gerar e conferir o que chegou.
+  const conviteHost = document.createElement("section"); conviteHost.className = "panel cadastro-convites"; conviteHost.hidden = true;
+  $("#clients-table").closest("section")?.before(conviteHost);
+  convites = montarConvites({ supabase, company: window.alquilerContext.company, host: conviteHost, botaoHost: $("#new-client-button"), notify,
+    aprovar: (c) => {
+      openClient(null);
+      const form = $("#client-form");
+      for (const field of fields) { const control = form.elements.namedItem(field); if (control && c.dados?.[field]) control.value = c.dados[field]; }
+      for (const name of ["cpf","cep",...Array.from({length:4},(_,i)=>`contato_${i+1}_numero`)]) form.elements[name]?.dispatchEvent(new Event("format-field"));
+      state.convite = c;
+      $("#dialog-title").textContent = "Conferir cadastro do link";
+      form.querySelector(".dialog-body")?.prepend(convites.painelDocs(c));
+    } });
   const draftText = sessionStorage.getItem('alquiler-assistente-rascunho-cliente:' + window.alquilerContext.company.id);
   if (draftText) {
     sessionStorage.removeItem('alquiler-assistente-rascunho-cliente:' + window.alquilerContext.company.id);

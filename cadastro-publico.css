@@ -1,0 +1,30 @@
+/* Página pública do cadastro do locatário (abre no celular, sem login). */
+body.cadastro-publico{background:#f3f5f9;margin:0;min-height:100vh}
+.cp-main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+.cp-topo{margin-bottom:16px}
+.cp-marca{font-size:22px;font-weight:800;color:#1d3fa8;letter-spacing:-.01em}
+.cp-sub{margin:4px 0 0;color:#5b6577;font-size:14px;line-height:1.45}
+.cp-cartao{background:#fff;border:1px solid #e1e6ef;border-radius:16px;padding:20px;box-shadow:0 6px 24px rgba(15,23,42,.06)}
+.cp-cartao h2{font-size:16px;margin:22px 0 10px;color:#17243b}
+.cp-cartao h2:first-child{margin-top:0}
+.cp-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cp-grade label,.cp-doc{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:#46536a;min-width:0}
+.cp-grade input,.cp-grade select{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border:1px solid #cfd6e2;border-radius:10px;background:#fff}
+.cp-grade input:focus,.cp-grade select:focus{outline:2px solid #1d3fa8;outline-offset:0;border-color:#1d3fa8}
+.cp-largo{grid-column:1/-1}
+.cp-nota{margin:-4px 0 10px;color:#6b7486;font-size:13px}
+.cp-docs{display:grid;gap:10px}
+.cp-doc{padding:12px;border:1px dashed #b9c3d6;border-radius:12px;background:#fafbfd}
+.cp-doc input{font-size:14px}
+.cp-doc small{font-weight:500;color:#15803d}
+.cp-doc small.erro{color:#b42318}
+.cp-aceite{display:flex;gap:10px;align-items:flex-start;margin:18px 0 6px;font-size:13px;color:#46536a;line-height:1.4}
+.cp-aceite input{width:20px;height:20px;flex:0 0 auto;margin-top:1px}
+.cp-erro{color:#b42318;font-weight:600;min-height:1em;margin:8px 0}
+.cp-enviar{width:100%;padding:14px!important;font-size:16px!important;margin-top:4px}
+.cp-invalido{border-color:#b42318!important;background:#fff6f5!important}
+.cp-ok{text-align:center;padding:28px 20px}
+.cp-ok .cp-icone{font-size:44px;line-height:1;margin-bottom:8px}
+.cp-ok h2{margin:0 0 8px;font-size:20px}
+.cp-ok p{margin:0;color:#5b6577}
+@media(max-width:560px){.cp-grade{grid-template-columns:1fr}.cp-cartao{padding:16px}}

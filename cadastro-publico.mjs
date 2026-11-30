@@ -1,0 +1,73 @@
+// Cadastro feito pelo próprio locatário, pelo link que a locadora mandou (/cadastro#c=CÓDIGO). Sem login.
+// O código fica depois do # (não vai para o servidor nos acessos); os dados só entram pela função do banco,
+// que confere o link, filtra os campos e deixa o cadastro aguardando a conferência da locadora.
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
+import {validCpf,validPhone,validEmail,formatCpf,formatPhone,onlyDigits,normalizePhone,upperName} from './cadastro-core.mjs';
+
+const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3',{auth:{persistSession:false,autoRefreshToken:false}});
+const $=s=>document.querySelector(s),form=$('#cp-form'),aviso=$('#cp-aviso'),erro=$('#cp-erro');
+const token=new URLSearchParams(location.hash.slice(1)).get('c')||'';
+const DOCS=[['cnh','CNH'],['rg','RG'],['comprovante','comprovante de residência']],TIPOS={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
+let convite=null;const enviados={};
+
+function mostrarAviso(icone,titulo,texto){form.hidden=true;aviso.hidden=false;aviso.className='cp-cartao cp-ok';aviso.replaceChildren();
+ const i=document.createElement('div');i.className='cp-icone';i.textContent=icone;const h=document.createElement('h2');h.textContent=titulo;const p=document.createElement('p');p.textContent=texto;aviso.append(i,h,p);}
+
+async function abrir(){
+ if(!/^[0-9a-f]{64}$/.test(token))return mostrarAviso('🔗','Link incompleto','Abra o link exatamente como a locadora enviou. Se continuar assim, peça um novo.');
+ const {data,error}=await db.rpc('cadastro_publico_abrir',{p_token:token});
+ if(error)return mostrarAviso('⚠️','Não foi possível abrir','Confira sua internet e tente de novo em instantes.');
+ if(data?.empresa){$('#cp-empresa').textContent=data.empresa;document.title='Cadastro · '+data.empresa;}
+ if(data?.situacao==='enviado')return mostrarAviso('✅','Cadastro já enviado','A locadora vai conferir seus dados. Se precisar corrigir algo, fale com ela.');
+ if(data?.situacao==='vencido')return mostrarAviso('⏰','Link vencido','Este link passou do prazo de 7 dias. Peça um novo à locadora.');
+ if(data?.situacao!=='aberto'||!data.id)return mostrarAviso('🔗','Link inválido','Este link não vale mais. Peça um novo à locadora.');
+ convite=data;$('#cp-sub').textContent='Preencha seus dados para a locação. Leva uns 5 minutos. Os campos com * são obrigatórios.';
+ if(data.nome&&!form.elements.nome_completo.value)form.elements.nome_completo.value=data.nome;
+ form.hidden=false;
+}
+
+// Formatação e endereço pelo CEP.
+form.elements.cpf.addEventListener('blur',e=>{e.target.value=formatCpf(e.target.value);});
+for(const n of ['contato_1_numero','contato_2_numero','contato_3_numero'])form.elements[n].addEventListener('blur',e=>{if(e.target.value)e.target.value=formatPhone(e.target.value);});
+form.elements.uf.addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'');});
+form.elements.cep.addEventListener('blur',async e=>{const cep=onlyDigits(e.target.value);if(cep.length!==8)return;e.target.value=cep.replace(/(\d{5})(\d{3})/,'$1-$2');
+ try{const r=await fetch('https://viacep.com.br/ws/'+cep+'/json/',{signal:AbortSignal.timeout(6000)});const j=await r.json();if(j.erro)return;
+  const f=form.elements,set=(n,v)=>{if(v&&!f[n].value)f[n].value=v;};set('endereco',j.logradouro);set('bairro',j.bairro);set('cidade',j.localidade);set('uf',j.uf);if(j.logradouro)f.numero.focus();}catch{}});
+
+// Arquivos: sobem assim que a pessoa escolhe (para o envio final ficar rápido).
+for(const [doc,nome] of DOCS){const input=form.elements['arq_'+doc],info=input.parentElement.querySelector('small');
+ input.addEventListener('change',async()=>{const f=input.files[0];delete enviados[doc];info.className='';info.textContent='';if(!f)return;
+  if(!TIPOS[f.type]){info.className='erro';info.textContent='Use foto (JPG, PNG) ou PDF.';input.value='';return;}
+  if(f.size>10*1024*1024){info.className='erro';info.textContent='Arquivo maior que 10 MB.';input.value='';return;}
+  info.textContent='Enviando…';const caminho=`${convite.id}/${doc}/${crypto.randomUUID()}.${TIPOS[f.type]}`;
+  const {error}=await db.storage.from('cadastro-convites').upload(caminho,f,{contentType:f.type,upsert:false});
+  if(error){info.className='erro';info.textContent='Não foi possível enviar a '+nome+'. Tente de novo.';input.value='';return;}
+  enviados[doc]=caminho;info.textContent='✓ '+nome.charAt(0).toUpperCase()+nome.slice(1)+' recebida';});}
+
+function conferir(d){const f=form.elements;form.querySelectorAll('.cp-invalido').forEach(x=>x.classList.remove('cp-invalido'));
+ const falha=(campo,msg)=>{f[campo]?.classList.add('cp-invalido');f[campo]?.focus();return msg;};
+ if(d.nome_completo.split(' ').length<2)return falha('nome_completo','Informe o nome completo.');
+ if(!validCpf(d.cpf))return falha('cpf','Confira o CPF.');
+ if(!validPhone(d.contato_1_numero))return falha('contato_1_numero','Confira o telefone com DDD.');
+ if(d.email&&!validEmail(d.email))return falha('email','Confira o e-mail.');
+ for(const n of ['contato_2_numero','contato_3_numero'])if(d[n]&&!validPhone(d[n]))return falha(n,'Confira o telefone do contato de referência.');
+ if(d.cep&&d.cep.length!==8)return falha('cep','O CEP tem 8 números.');
+ if(!enviados.cnh)return falha('arq_cnh','Anexe a foto da CNH.');
+ if(DOCS.some(([doc])=>form.elements['arq_'+doc].files[0]&&!enviados[doc]))return 'Espere os documentos terminarem de enviar.';
+ if(!f.aceite.checked)return falha('aceite','Marque a confirmação no fim do formulário.');
+ return null;}
+
+form.addEventListener('submit',async e=>{e.preventDefault();erro.textContent='';const f=form.elements,botao=form.querySelector('button[type=submit]');if(botao.disabled)return;
+ const v=n=>String(f[n]?.value||'').trim();
+ const d={nome_completo:upperName(v('nome_completo')),cpf:onlyDigits(v('cpf')),data_nascimento:v('data_nascimento'),rg:v('rg'),cnh:onlyDigits(v('cnh')),estado_civil:v('estado_civil'),profissao:v('profissao'),
+  nacionalidade:v('nacionalidade'),contato_1_numero:normalizePhone(v('contato_1_numero')),contato_1_responsavel:upperName(v('nome_completo')),email:v('email').toLowerCase(),nome_mae:upperName(v('nome_mae')),nome_pai:upperName(v('nome_pai')),
+  cep:onlyDigits(v('cep')),endereco:v('endereco'),numero:v('numero'),complemento:v('complemento'),bairro:v('bairro'),cidade:v('cidade'),uf:v('uf').toUpperCase(),
+  contato_2_responsavel:upperName(v('contato_2_responsavel')),contato_2_numero:normalizePhone(v('contato_2_numero')),contato_3_responsavel:upperName(v('contato_3_responsavel')),contato_3_numero:normalizePhone(v('contato_3_numero'))};
+ const problema=conferir(d);if(problema){erro.textContent=problema;return;}
+ botao.disabled=true;botao.textContent='Enviando…';
+ try{const {error}=await db.rpc('cadastro_publico_enviar',{p_token:token,p_dados:d,p_arquivos:enviados});if(error)throw error;
+  mostrarAviso('✅','Cadastro enviado!','Obrigado. A locadora vai conferir seus dados e falar com você.');window.scrollTo(0,0);}
+ catch(err){erro.textContent=err?.message||'Não foi possível enviar. Tente de novo.';}
+ finally{botao.disabled=false;botao.textContent='Enviar cadastro';}});
+
+abrir();

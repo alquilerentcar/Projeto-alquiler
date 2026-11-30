@@ -1,6 +1,7 @@
 import {lerQuantidade,lerValor,normalizarCodigo,adicionarItem,situacaoEstoque,conferirItens,itensEntrada,itensSaida,fmtQtd,STATUS,rotuloManutencao,SITUACOES_SAIDA} from './oficina-core.mjs?v=20261124';
 import {lerNFe,casarItens} from './nfe-core.mjs?v=20261123b';
 import {celebrar} from './celebrar.mjs?v=20261128';
+import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {montarMedidor,NIVEIS,nivelDoTexto} from './combustivel-medidor.mjs?v=20261128b';
 import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261128d';
 import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261128c';
@@ -17,7 +18,11 @@ const missing=e=>e?.code==='PGRST202'||/Could not find the function|schema cache
 const SETUP='Sem acesso à Oficina. Confira se o módulo Oficina está liberado para a empresa e para o seu usuário em Acessos (e se sql/oficina_modulo.sql foi aplicado).';
 const ORC_STATUS={em_elaboracao:'Em elaboração',aguardando_aprovacao:'Aguardando aprovação',aprovado:'Aprovado',reprovado:'Reprovado'};
 const ABAS=[['manutencoes','Manutenções'],['saida','Retirar peça'],['fotos','Fotos pendentes'],['entrada','Entrada de peças'],['notas','Notas fiscais'],['estoque','Estoque'],['aprovacoes','Aprovações'],['financeiro','Financeiro'],['movimentos','Movimentos'],['servicos','Serviços e ajustes']];
+// Categorias do estoque: vêm do cadastro da empresa (oficina_categorias); esta lista é só a reserva se o banco ainda não tiver.
 const CAT_ITEM={pecas:'Peças',uso_consumo:'Uso e consumo',revenda:'Revenda',obra:'Construção em andamento',limpeza:'Material de limpeza',ferramenta:'Ferramenta',outros:'Outros'};
+let CATS=Object.entries(CAT_ITEM).map(([chave,nome])=>({chave,nome,ativo:true,itens:0}));
+// Categorias que aparecem para escolher: as ativas e a que o item já tem.
+const catsEscolha=atual=>CATS.filter(c=>c.ativo||c.chave===atual);
 const DESTINO={manutencao:'Carro (manutenção)',uso_consumo:'Uso e consumo',obra:'Construção em andamento',revenda:'Revenda',perda:'Perda / descarte'};
 const CSS='#oficina section.panel{padding:22px 26px;margin-bottom:16px}#oficina .ofi-linha{display:flex;flex-wrap:wrap;gap:12px;align-items:end}#oficina .ofi-linha label{display:flex;flex-direction:column;gap:4px}#oficina .ofi-scan{font-size:1.25rem;padding:12px 14px;width:min(520px,100%)}#oficina table input,#oficina table select{width:110px}#oficina .table-actions select{width:auto;min-width:170px}#oficina .ofi-alerta{color:#b42318;font-weight:600}#oficina .ofi-ok{color:#067647;font-weight:600}#oficina .ofi-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}#oficina .ofi-tabs a{padding:8px 14px;border-radius:8px;border:1px solid #dfe2e8;text-decoration:none;color:inherit;background:#fbfbfc}#oficina .ofi-tabs a[aria-current=page]{background:#1d3fa8;color:#fff;border-color:#1d3fa8}#oficina .ofi-erro{color:#b42318}.ofi-sem-valor{color:#b42318;font-weight:600}#oficina textarea{width:100%;min-height:80px}#oficina-dialog .ofi-linha{display:flex;flex-wrap:wrap;gap:12px;align-items:end}#oficina-dialog .ofi-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;border:1px solid var(--line,#d8dce3);border-radius:8px;padding:8px 12px;margin:10px 0}#oficina-dialog .ofi-checks legend{font-weight:600;padding:0 4px}#oficina-dialog .ofi-linha label{display:flex;flex-direction:column;gap:4px}#oficina-dialog .ofi-totais{display:grid;grid-template-columns:auto auto;gap:4px 24px;justify-content:end;margin-top:12px}#oficina-dialog .ofi-totais strong{text-align:right}#oficina-dialog .ofi-erro{color:#b42318}#oficina-dialog{max-width:min(1100px,96vw)}#oficina-dialog[open]{display:flex;flex-direction:column}#oficina-dialog>.dialog-header,#oficina-dialog>.dialog-footer{flex:none}#oficina-dialog>.dialog-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:16px}#oficina-dialog>.client-form{min-height:0}#oficina .ofi-nf td select{width:220px}#oficina .ofi-foto,#oficina-dialog .ofi-foto{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e5ea}#oficina .ofi-foto .ok,#oficina-dialog .ofi-foto .ok{color:#067647;font-weight:600}.ofi-badge{display:inline-block;padding:2px 10px;border-radius:999px;background:#eef1f8;font-size:.85em}.ofi-badge.aprovado{background:#dcfae6;color:#067647}.ofi-badge.reprovado{background:#fee4e2;color:#b42318}.ofi-badge.aguardando_aprovacao{background:#fef0c7;color:#93370d}';
 
@@ -32,7 +37,8 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
  let painel={produtos:[],servicos:[],manutencoes:[],frota_em_manutencao:[],rateio:{corretiva:50,preventiva:0,margem_corretiva:40},analista:false};
  const regraTexto=()=>{const r=painel.rateio,mg=Number(r.margem_corretiva??0);return `Corretiva: ${mg?'peça pelo custo da nota +'+String(mg).replace('.',',')+'%, ':''}${r.corretiva}% locatário e ${100-r.corretiva}% empresa. Preventiva: ${Number(r.preventiva)?r.preventiva+'% locatário e '+(100-r.preventiva)+'% empresa':'100% empresa'}. Batida / avaria: 100% locatário.`;};
  const RELATORIOS_CARRO=false;
- async function carregar(){painel=await rpc('oficina_painel',{p_empresa:company.id});painel.vistorias=null;if(RELATORIOS_CARRO)try{painel.vistorias=await rpc('oficina_vistorias_resumo',{p_empresa:company.id});}catch{}}
+ async function carregarCategorias(){try{const l=await rpc('oficina_categorias_listar',{p_empresa:company.id});if(Array.isArray(l)&&l.length){CATS=l;for(const k of Object.keys(CAT_ITEM))delete CAT_ITEM[k];for(const c of l)CAT_ITEM[c.chave]=c.nome;}}catch{}}
+ async function carregar(){await carregarCategorias();painel=await rpc('oficina_painel',{p_empresa:company.id});painel.vistorias=null;if(RELATORIOS_CARRO)try{painel.vistorias=await rpc('oficina_vistorias_resumo',{p_empresa:company.id});}catch{}}
  try{await carregar();}catch(e){status.textContent=e.message;return;}
  const abertas=()=>painel.manutencoes.filter(m=>['aberta','aguardando_pecas'].includes(m.status));
  const campo=(host,label,input)=>{const l=el('label');l.append(el('span',label),input);host.append(l);return input;};
@@ -292,27 +298,48 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
  // ---------- Estoque ----------
  const ultimaCompra=p=>p.ultima_compra_em?[p.ultimo_custo==null?null:brl(p.ultimo_custo),p.ultimo_fornecedor,p.ultimo_documento,new Date(p.ultima_compra_em).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'})].filter(Boolean).join(' · '):'—';
  function abaEstoque(){
-  const sec=el('section',null,'panel'),top=el('div',null,'ofi-linha'),busca=input('search'),filtro=el('select'),nova=btn('Nova peça','btn btn-primary'),rel=btn('Relatório em PDF');busca.placeholder='Buscar peça, código ou local';busca.setAttribute('aria-label','Buscar peça');
-  for(const [v,l] of [['','Todos os itens'],['repor','Precisa repor'],...Object.entries(CAT_ITEM).map(([k,l])=>['cat:'+k,l])]){const o=el('option',l);o.value=v;filtro.append(o);}filtro.setAttribute('aria-label','Filtro do estoque');top.append(busca,filtro,nova,rel);
+  const sec=el('section',null,'panel'),top=el('div',null,'ofi-linha'),busca=input('search'),filtro=el('select'),nova=btn('Nova peça','btn btn-primary'),rel=btn('Relatório em PDF'),catBtn=btn('Categorias');catBtn.onclick=()=>gerirCategorias();busca.placeholder='Buscar peça, código ou local';busca.setAttribute('aria-label','Buscar peça');
+  for(const [v,l] of [['','Todos os itens'],['repor','Precisa repor'],...CATS.filter(c=>c.ativo||painel.produtos.some(p=>(p.categoria||'pecas')===c.chave)).map(c=>['cat:'+c.chave,c.nome])]){const o=el('option',l);o.value=v;filtro.append(o);}filtro.setAttribute('aria-label','Filtro do estoque');top.append(busca,filtro,nova,rel,catBtn);
   const repor=painel.produtos.filter(p=>p.ativo&&situacaoEstoque(p)!=='Normal');
   sec.append(el('h2','Estoque'),el('p',`${painel.produtos.length} peça(s) cadastrada(s) · ${repor.length} precisando repor · valor em estoque ${brl(painel.produtos.reduce((s,p)=>s+Number(p.saldo)*Number(p.custo_medio),0))}`,'section-note'),top);
-  const t=el('table'),th=el('thead'),hr=el('tr'),tb=el('tbody');for(const h of ['Item','Categoria','Código','Local','Em estoque','Mínimo','Situação','Custo médio','Última compra',''])hr.append(el('th',h));th.append(hr);t.append(th,tb);const w=el('div',null,'table-scroll');w.append(t);sec.append(w);
+  // Tabela padrão: todas as colunas, rolagem para o lado, ordenar pelo título, clicar na célula, duplo clique edita.
+  const dataCurta=v=>v?new Date(v).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'}):'';
+  const grade=tabelaPadrao({id:'oficina-estoque',arquivo:'estoque-'+new Date(Date.now()-4*3600000).toISOString().slice(0,10),aoAbrir:p=>editarItem(p),
+   vazio:painel.produtos.length?'Nenhuma peça corresponde à busca.':'Nenhuma peça cadastrada. Use a Entrada de peças para cadastrar lendo o código de barras.',
+   colunas:[
+    {k:'item',t:'Item',valor:p=>p.descricao+(Number(p.qtd_embalagem)>1?` · ${p.embalagem||'CX'} c/ ${fmtQtd(p.qtd_embalagem)}`:'')+(p.controla_lote?' · lote':'')},
+    {k:'categoria',t:'Categoria',valor:p=>CAT_ITEM[p.categoria||'pecas']||p.categoria},
+    {k:'marca',t:'Marca',valor:p=>p.marca||''},
+    {k:'codigo',t:'Código',valor:p=>p.codigo_barras||p.codigo_interno||'—'},
+    {k:'local',t:'Local',valor:p=>p.localizacao||'—'},
+    {k:'saldo',t:'Em estoque',num:true,valor:p=>fmtQtd(p.saldo)+' '+p.unidade,ordem:p=>Number(p.saldo)},
+    {k:'minimo',t:'Mínimo',num:true,valor:p=>fmtQtd(p.estoque_minimo),ordem:p=>Number(p.estoque_minimo)},
+    {k:'situacao',t:'Situação',valor:p=>situacaoEstoque(p),classe:p=>situacaoEstoque(p)==='Normal'?'ofi-ok':'ofi-alerta'},
+    {k:'custo',t:'Custo médio',num:true,valor:p=>brl(p.custo_medio),ordem:p=>Number(p.custo_medio)},
+    {k:'valor',t:'Valor em estoque',num:true,valor:p=>brl(Number(p.saldo)*Number(p.custo_medio)),ordem:p=>Number(p.saldo)*Number(p.custo_medio)},
+    {k:'venda',t:'Preço de venda',num:true,valor:p=>p.preco_venda==null?'':brl(p.preco_venda),ordem:p=>p.preco_venda==null?null:Number(p.preco_venda)},
+    {k:'ult_custo',t:'Último custo',num:true,valor:p=>p.ultimo_custo==null?'':brl(p.ultimo_custo),ordem:p=>p.ultimo_custo==null?null:Number(p.ultimo_custo)},
+    {k:'fornecedor',t:'Último fornecedor',valor:p=>p.ultimo_fornecedor||''},
+    {k:'documento',t:'Última nota',valor:p=>p.ultimo_documento||''},
+    {k:'compra',t:'Última compra',valor:p=>dataCurta(p.ultima_compra_em),ordem:p=>p.ultima_compra_em||null}],
+   acoes:p=>acoesItem(p)});
+  sec.append(grade.el);
   // Mesmo filtro da tabela vale para o relatório em PDF.
   const passa=p=>{const q=busca.value.toLocaleLowerCase('pt-BR').trim(),sit=situacaoEstoque(p);if(filtro.value==='repor'&&sit==='Normal')return false;if(filtro.value.startsWith('cat:')&&(p.categoria||'pecas')!==filtro.value.slice(4))return false;return !q||(p.descricao+' '+(p.codigo_barras||'')+' '+(p.codigo_interno||'')+' '+(p.localizacao||'')+' '+(p.marca||'')+' '+(p.ultimo_fornecedor||'')).toLocaleLowerCase('pt-BR').includes(q);};
-  rel.onclick=async()=>{rel.disabled=true;const antes=rel.textContent;rel.textContent='Gerando…';try{const {gerarEstoquePdf}=await import('./estoque-pdf.mjs?v=20261128c');
+  rel.onclick=async()=>{rel.disabled=true;const antes=rel.textContent;rel.textContent='Gerando…';try{const {gerarEstoquePdf}=await import('./estoque-pdf.mjs?v=20261129-movimentos');
     const filtroTxt=[filtro.options[filtro.selectedIndex]?.text,busca.value.trim()?'busca: '+busca.value.trim():''].filter(Boolean).join(' · ');
     const bytes=await gerarEstoquePdf({db,company,produtos:painel.produtos.filter(passa),categorias:CAT_ITEM,filtro:filtroTxt});
     const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`estoque-${new Date(Date.now()-4*3600000).toISOString().slice(0,10)}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Relatório do estoque gerado.';celebrar('Relatório gerado!','Estoque em PDF baixado.');}
    catch(e){status.textContent='Não foi possível gerar o relatório: '+e.message;}finally{rel.disabled=false;rel.textContent=antes;}};
-  const desenhar=()=>{tb.replaceChildren();
-   for(const p of painel.produtos){if(!passa(p))continue;const sit=situacaoEstoque(p);
-    const r=el('tr'),s=el('td',sit,sit==='Normal'?'ofi-ok':'ofi-alerta'),a=el('td',null,'table-actions'),hist=btn('Histórico');hist.onclick=()=>historico(p);a.append(hist);const ed=btn('Editar');ed.onclick=()=>editarItem(p);a.append(ed);
-    if(!p.codigo_barras){const gc=btn('Gerar código de barras');gc.onclick=async()=>{try{const np=await rpc('oficina_produto_gerar_codigo',{p_empresa:company.id,p_produto:p.id});await recarregar('Código '+np.codigo_barras+' gerado para '+p.descricao+'.');imprimirEtiquetas([{descricao:np.descricao,codigo:np.codigo_barras,local:np.localizacao,copias:Math.max(1,Math.ceil(Number(np.saldo))||1)}]);}catch(e){alert(e.message);}};a.append(gc);}
-    else{const et=btn('Imprimir etiqueta');et.onclick=()=>imprimirEtiquetas([{descricao:p.descricao,codigo:p.codigo_barras,local:p.localizacao,copias:1}]);a.append(et);}
+  // Botões de cada item (ficam na última coluna da tabela).
+  const acoesItem=p=>{
+   const a=[],hist=btn('Histórico');hist.onclick=()=>historico(p);a.push(hist);const ed=btn('Editar');ed.onclick=()=>editarItem(p);a.push(ed);
+    if(!p.codigo_barras){const gc=btn('Gerar código de barras');gc.onclick=async()=>{try{const np=await rpc('oficina_produto_gerar_codigo',{p_empresa:company.id,p_produto:p.id});await recarregar('Código '+np.codigo_barras+' gerado para '+p.descricao+'.');imprimirEtiquetas([{descricao:np.descricao,codigo:np.codigo_barras,local:np.localizacao,copias:Math.max(1,Math.ceil(Number(np.saldo))||1)}]);}catch(e){alert(e.message);}};a.push(gc);}
+    else{const et=btn('Imprimir etiqueta');et.onclick=()=>imprimirEtiquetas([{descricao:p.descricao,codigo:p.codigo_barras,local:p.localizacao,copias:1}]);a.push(et);}
     if(admin){const aj=btn('Ajustar contagem');aj.onclick=async()=>{const c=prompt('Quantidade contada de '+p.descricao+' (estoque atual: '+fmtQtd(p.saldo)+'):');if(c==null)return;const n=lerQuantidade(c);if(Number.isNaN(n))return alert('Quantidade inválida.');const mot=prompt('Motivo do ajuste:','Contagem de inventário');if(!mot)return;
-     try{await rpc('oficina_ajuste',{p_empresa:company.id,p_operacao:crypto.randomUUID(),p_produto:p.id,p_contado:n,p_motivo:mot});await recarregar('Estoque de '+p.descricao+' ajustado para '+fmtQtd(n)+'.');}catch(e){alert(e.message);}};a.append(aj);}
-    r.append(el('td',p.descricao+(p.marca?' · '+p.marca:'')+(Number(p.qtd_embalagem)>1?` · ${p.embalagem||'CX'} c/ ${fmtQtd(p.qtd_embalagem)}`:'')+(p.controla_lote?' · lote':'')),el('td',CAT_ITEM[p.categoria||'pecas']),el('td',p.codigo_barras||p.codigo_interno||'—'),el('td',p.localizacao||'—'),el('td',fmtQtd(p.saldo)+' '+p.unidade),el('td',fmtQtd(p.estoque_minimo)),s,el('td',brl(p.custo_medio)),el('td',ultimaCompra(p)),a);tb.append(r);}
-   if(!tb.children.length){const r=el('tr'),d=el('td',painel.produtos.length?'Nenhuma peça corresponde à busca.':'Nenhuma peça cadastrada. Use a Entrada de peças para cadastrar lendo o código de barras.');d.colSpan=9;r.append(d);tb.append(r);}};
+     try{await rpc('oficina_ajuste',{p_empresa:company.id,p_operacao:crypto.randomUUID(),p_produto:p.id,p_contado:n,p_motivo:mot});await recarregar('Estoque de '+p.descricao+' ajustado para '+fmtQtd(n)+'.');}catch(e){alert(e.message);}};a.push(aj);}
+   return a;};
+  const desenhar=()=>grade.definir(painel.produtos.filter(passa));
   busca.oninput=desenhar;filtro.onchange=desenhar;nova.onclick=()=>{const cod=prompt('Código de barras ou código interno da peça nova:');if(cod)sec.prepend(novaPeca(normalizarCodigo(cod),async p=>{await recarregar('Peça '+p.descricao+' cadastrada.');}));};
   desenhar();body.append(sec);
   resumoEstoque();
@@ -340,11 +367,28 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    catch(e){host.replaceChildren(el('p',/oficina_estoque_resumo|Could not find|schema cache/i.test(e.message)?'Aplique sql/oficina_estoque_fluxo.sql no Supabase para ver o resumo.':e.message,'ofi-erro'));}finally{ver.disabled=false;}}
   ver.onclick=carregarResumo;await carregarResumo();
  }
+ // Cadastro das categorias do estoque: criar, renomear e desativar (nunca apaga; o histórico continua certo).
+ function gerirCategorias(){
+  dialog.replaceChildren();const head=el('div',null,'dialog-header'),box=el('div',null,'dialog-body'),foot=el('div',null,'dialog-footer'),fechar=btn('Fechar');
+  head.append(el('h2','Categorias do estoque'));let mudou=false;fechar.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(mudou)recarregar('Categorias atualizadas.');},{once:true});foot.append(fechar);
+  const nova=el('form',null,'ofi-linha'),nome=input();nome.placeholder='Nova categoria (ex.: Combustíveis, Lubrificantes)';nome.maxLength=60;nome.setAttribute('aria-label','Nome da nova categoria');const add=el('button','Adicionar','btn btn-primary');add.type='submit';const gN=el('div',null,'form-grid');gN.style.flex='1';campo(gN,'Nova categoria',nome);add.style.alignSelf='flex-end';nova.style.alignItems='flex-end';nova.append(gN,add);
+  const erro=el('p',null,'ofi-erro'),lista=el('div',null,'table-scroll');
+  box.append(el('p','Cadastre as categorias que fazem sentido para vocês. Categoria em uso não é apagada: desative e ela some da lista de escolha, mas os itens antigos continuam com ela.','section-note'),nova,erro,lista);
+  const salvar=async(id,n,ativo)=>{erro.textContent='';try{await rpc('oficina_categoria_salvar',{p_empresa:company.id,p_id:id,p_nome:n,p_ativo:ativo});mudou=true;await carregarCategorias();desenharLista();return true;}catch(e){erro.textContent=e.message;return false;}};
+  nova.onsubmit=async e=>{e.preventDefault();add.disabled=true;if(await salvar(null,nome.value,true)){nome.value='';}add.disabled=false;nome.focus();};
+  function desenharLista(){const t=el('table'),hd=el('thead'),hr=el('tr'),tb=el('tbody');for(const h of ['Categoria','Itens','Situação',''])hr.append(el('th',h));hd.append(hr);t.append(hd,tb);
+   for(const c of CATS){const tr=el('tr'),acoes=el('td'),ren=btn('Renomear'),tog=btn(c.ativo?'Desativar':'Reativar');
+    ren.onclick=async()=>{const n=prompt('Novo nome da categoria:',c.nome);if(n&&n.trim()&&n.trim()!==c.nome)await salvar(c.id,n,c.ativo);};
+    tog.onclick=async()=>{if(c.ativo&&c.itens&&!confirm(`${c.itens} item(ns) usam "${c.nome}". Eles continuam com essa categoria, mas ela não aparece para itens novos. Desativar?`))return;await salvar(c.id,c.nome,!c.ativo);};
+    if(c.id)acoes.append(ren,tog);tr.append(el('td',c.nome),el('td',String(c.itens||0)),el('td',c.ativo?'Ativa':'Desativada'),acoes);if(!c.ativo)tr.style.opacity='.6';tb.append(tr);}
+   lista.replaceChildren(t);}
+  desenharLista();dialog.append(head,box,foot);dialog.showModal();nome.focus();
+ }
  // Cadastro completo do item: categoria, como vem, lote, preço de venda.
  function editarItem(p){
   dialog.replaceChildren();const form=el('form',null,'client-form'),head=el('div',null,'dialog-header'),box=el('div',null,'dialog-body'),foot=el('div',null,'dialog-footer');head.append(el('h2','Editar item'));
   const g=el('div',null,'form-grid'),f=(l,v,t='text')=>{const i=input(t);i.value=v??'';campo(g,l,i);return i;};
-  const desc=f('Identificação do item',p.descricao),cbE=f('Código de barras',p.codigo_barras);cbE.inputMode='numeric';cbE.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};const cat=el('select');for(const [k,l] of Object.entries(CAT_ITEM)){const o=el('option',l);o.value=k;cat.append(o);}cat.value=p.categoria||'pecas';campo(g,'Categoria',cat);
+  const desc=f('Identificação do item',p.descricao),cbE=f('Código de barras',p.codigo_barras);cbE.inputMode='numeric';cbE.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};const cat=el('select');for(const c of catsEscolha(p.categoria||'pecas')){const o=el('option',c.nome+(c.ativo?'':' (desativada)'));o.value=c.chave;cat.append(o);}cat.value=p.categoria||'pecas';campo(g,'Categoria',cat);
   const un=f('Unidade',p.unidade),emb=f('Vem em (embalagem)',p.embalagem),qe=f('Unidades por embalagem',fmtQtd(p.qtd_embalagem||1)),min=f('Estoque mínimo',fmtQtd(p.estoque_minimo)),loc=f('Local',p.localizacao),marca=f('Marca',p.marca),pv=f('Preço de venda (R$)',p.preco_venda==null?'':String(p.preco_venda).replace('.',','));
   const lt=input('checkbox');lt.checked=Boolean(p.controla_lote);const ll=el('label');ll.style.flexDirection='row';ll.style.alignItems='center';ll.append(lt,document.createTextNode(' Controla lote (pede o lote em toda entrada)'));
   const erro=el('p',null,'ofi-erro');box.append(g,ll,el('p','Código: '+(p.codigo_barras||p.codigo_interno||'sem código'),'section-note'),el('p','Última compra: '+ultimaCompra(p),'section-note'),erro);
@@ -469,13 +513,13 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
  }
  // ---------- Movimentos: registro completo de entradas e saídas ----------
  async function abaMovimentos(){
-  const sec=el('section',null,'panel'),f=el('div',null,'ofi-linha'),de=campo(f,'De',input('date')),ate=campo(f,'Até',input('date')),tipo=el('select'),busca=input('search'),ver=btn('Atualizar','btn btn-primary'),csv=btn('Baixar planilha'),marcas={};
+  const sec=el('section',null,'panel'),f=el('div',null,'ofi-linha'),de=campo(f,'De',input('date')),ate=campo(f,'Até',input('date')),tipo=el('select'),busca=input('search'),ver=btn('Atualizar','btn btn-primary'),pdfMov=btn('Relatório em PDF'),marcas={};
   const chk=el('fieldset',null,'ofi-checks');chk.append(el('legend','Mostrar'));for(const [k,l] of [['entrada','Entradas'],['saida','Saídas'],['ajuste','Ajustes']]){const c=input('checkbox');c.checked=k!=='ajuste';c.setAttribute('aria-label',l);marcas[k]=c;const lb=el('label');lb.style.flexDirection='row';lb.style.alignItems='center';lb.append(c,document.createTextNode(' '+l));chk.append(lb);c.onchange=()=>desenharMov();}f.append(chk);
   for(const [k,l] of [['','Qualquer destino'],...Object.entries(DESTINO).map(([k,l])=>['d:'+k,l])]){const o=el('option',l);o.value=k;tipo.append(o);}
-  campo(f,'Saídas para',tipo);busca.placeholder='Item, placa, lote, funcionário…';busca.setAttribute('aria-label','Buscar movimento');f.append(busca,ver,csv);
+  campo(f,'Saídas para',tipo);busca.placeholder='Item, placa, lote, funcionário…';busca.setAttribute('aria-label','Buscar movimento');f.append(busca,ver,pdfMov);
   const hoje=new Date(Date.now()-4*3600000);ate.value=hoje.toISOString().slice(0,10);de.value=new Date(hoje.getTime()-30*86400000).toISOString().slice(0,10);
-  const info=el('p',null,'section-note'),w=el('div',null,'table-scroll'),erro=el('p',null,'ofi-erro');sec.append(el('h2','Movimentos do estoque'),el('p','Todas as entradas e saídas ficam registradas e não podem ser apagadas. Correção é feita com um novo lançamento ou ajuste.','section-note'),f,erro,info,w);body.append(sec);
-  let rows=[],cob=new Map();const SIT={cobrado:'Já cobrado',aprovado:'Aprovado, falta cobrar',aguardando_aprovacao:'Com o analista',em_elaboracao:'Orçamento em elaboração',empresa:'Custo da empresa',cancelada:'Cancelada'};
+  const info=el('p',null,'section-note'),w=el('div'),erro=el('p',null,'ofi-erro');sec.append(el('h2','Movimentos do estoque'),el('p','Todas as entradas e saídas ficam registradas e não podem ser apagadas. Correção é feita com um novo lançamento ou ajuste.','section-note'),f,erro,info,w);body.append(sec);
+  let rows=[],cob=new Map(),totais={ent:0,sai:0,aCobrar:0,cobrado:0};const SIT={cobrado:'Já cobrado',aprovado:'Aprovado, falta cobrar',aguardando_aprovacao:'Com o analista',em_elaboracao:'Orçamento em elaboração',empresa:'Custo da empresa',cancelada:'Cancelada'};
   const visiveis=()=>{const q=busca.value.toLocaleLowerCase('pt-BR').trim();return rows.filter(r=>marcas[r.tipo]?.checked&&(!tipo.value||r.tipo!=='saida'||r.destino===tipo.value.slice(2))&&(!q||[r.produto,r.placa,r.lote,r.operador,r.usuario,r.destino_descricao,r.documento,r.fornecedor,r.codigo].join(' ').toLocaleLowerCase('pt-BR').includes(q)));};
   const texto=r=>({quando:quando(r.criado_em),movimento:r.tipo==='entrada'?'Entrada':r.tipo==='ajuste'?'Ajuste':'Saída · '+(DESTINO[r.destino]||'—'),item:r.produto,categoria:CAT_ITEM[r.categoria]||r.categoria,quantidade:(r.quantidade>0?'+':'')+fmtQtd(r.quantidade)+' '+r.unidade,lote:r.lote||'',
    custo:brl(r.valor),para:r.tipo==='saida'?(r.placa?r.placa+' · manutenção #'+r.manutencao:r.destino_descricao||''):[r.documento,r.fornecedor].filter(Boolean).join(' · '),
@@ -484,16 +528,25 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    situacao:cob.get(r.id)?SIT[cob.get(r.id).situacao]||'':'',
    quem:r.operador||r.usuario||'',estoque:fmtQtd(r.saldo_depois)});
   const COLS=[['quando','Quando'],['movimento','Movimento'],['item','Item'],['categoria','Categoria'],['quantidade','Quantidade'],['lote','Lote'],['custo','Custo'],['para','Para onde / documento'],['como','Como saiu'],['cobrado','Será cobrado'],['situacao','Cobrança'],['quem','Quem fez'],['estoque','Estoque depois']];
-  const desenharMov=()=>{const v=visiveis(),t=el('table'),th=el('thead'),hr=el('tr'),tb=el('tbody');for(const [,l] of COLS)hr.append(el('th',l));th.append(hr);t.append(th,tb);
-   for(const r of v){const x=texto(r),tr=el('tr');for(const [k] of COLS)tr.append(el('td',x[k]));tb.append(tr);}
-   if(!v.length){const tr=el('tr'),td=el('td','Nenhum movimento no período.');td.colSpan=COLS.length;tr.append(td);tb.append(tr);}
+  // Tabela padrão (rolagem, ordenar, clicar na célula, escolher colunas, planilha).
+  const NUM={quantidade:r=>Number(r.quantidade),custo:r=>Number(r.valor),estoque:r=>Number(r.saldo_depois),quando:r=>r.criado_em};
+  const grade=tabelaPadrao({id:'oficina-movimentos',arquivo:()=>`movimentos-estoque-${de.value}-a-${ate.value}`,vazio:'Nenhum movimento no período.',
+   colunas:COLS.map(([k,t])=>({k,t,num:['quantidade','custo','estoque'].includes(k),ordem:NUM[k],valor:r=>texto(r)[k]}))});w.append(grade.el);
+  const desenharMov=()=>{const v=visiveis();grade.definir(v);
    const ent=v.filter(r=>r.tipo==='entrada').reduce((s,r)=>s+Number(r.valor),0),sai=v.filter(r=>r.tipo==='saida').reduce((s,r)=>s+Number(r.valor),0);
    const aCobrar=v.filter(r=>r.tipo==='saida'&&cob.get(r.id)&&cob.get(r.id).situacao!=='cobrado'&&cob.get(r.id).situacao!=='cancelada').reduce((s,r)=>s+Number(cob.get(r.id).valor_locatario||0),0),cobrado=v.filter(r=>cob.get(r.id)?.situacao==='cobrado').reduce((s,r)=>s+Number(cob.get(r.id).valor_locatario||0),0);
-   info.textContent=`${v.length} movimento(s) · entradas ${brl(ent)} · saídas ${brl(sai)} (custo) · locatários: ${brl(aCobrar)} a cobrar e ${brl(cobrado)} já cobrado`;w.replaceChildren(t);};
+   info.textContent=`${v.length} movimento(s) · entradas ${brl(ent)} · saídas ${brl(sai)} (custo) · locatários: ${brl(aCobrar)} a cobrar e ${brl(cobrado)} já cobrado`;totais={ent,sai,aCobrar,cobrado};};
   async function carregarMov(){erro.textContent='';ver.disabled=true;try{const [m1,m2]=await Promise.all([rpc('oficina_movimentos_relatorio',{p_empresa:company.id,p_de:de.value,p_ate:ate.value}),rpc('oficina_movimentos_cobranca',{p_empresa:company.id,p_de:de.value,p_ate:ate.value}).catch(()=>[])]);rows=m1;cob=new Map((m2||[]).map(x=>[x.id,x]));desenharMov();}catch(e){erro.textContent=e.message;}finally{ver.disabled=false;}}
-  csv.onclick=()=>{const v=visiveis(),cel=x=>{const t=String(x??'');return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
-   const linhas=[COLS.map(c=>c[1]).join(';'),...v.map(r=>{const x=texto(r);return COLS.map(([k])=>cel(x[k])).join(';');})].join('\r\n');
-   const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+linhas+'\r\n'],{type:'text/csv;charset=utf-8'}));a.download=`movimentos-estoque-${de.value}-a-${ate.value}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+  // PDF timbrado com o mesmo filtro da tela.
+  pdfMov.onclick=async()=>{pdfMov.disabled=true;const antes=pdfMov.textContent;pdfMov.textContent='Gerando…';erro.textContent='';
+   try{const {gerarMovimentosPdf}=await import('./estoque-pdf.mjs?v=20261129-movimentos');const v=grade.linhasNaTela(),dataBr=d=>String(d||'').split('-').reverse().join('/');
+    const mostra=Object.entries(marcas).filter(([,c])=>c.checked).map(([k])=>({entrada:'entradas',saida:'saídas',ajuste:'ajustes'})[k]).join(', ');
+    const filtroTxt=['Mostrando: '+(mostra||'nada'),tipo.value?'saídas para '+tipo.options[tipo.selectedIndex].text.toLowerCase():'',busca.value.trim()?'busca: '+busca.value.trim():''].filter(Boolean).join(' · ');
+    const bytes=await gerarMovimentosPdf({db,company,linhas:v.map(texto),periodo:dataBr(de.value)+' a '+dataBr(ate.value),filtro:filtroTxt,
+     resumo:[`Entradas ${brl(totais.ent)} · Saídas ${brl(totais.sai)} (a custo)`,`Locatários: ${brl(totais.aCobrar)} a cobrar · ${brl(totais.cobrado)} já cobrado`]});
+    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`movimentos-estoque-${de.value}-a-${ate.value}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    info.textContent='Relatório dos movimentos gerado. '+info.textContent.replace(/^Relatório dos movimentos gerado\. /,'');celebrar('Relatório gerado!','Movimentos do estoque em PDF baixado.');}
+   catch(e){erro.textContent='Não foi possível gerar o relatório: '+e.message;}finally{pdfMov.disabled=false;pdfMov.textContent=antes;}};
   ver.onclick=carregarMov;tipo.onchange=desenharMov;busca.oninput=desenharMov;await carregarMov();
  }
  // ---------- Fotos pendentes ----------

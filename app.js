@@ -3,6 +3,7 @@ import {formatCpf,formatCnpj,normalizeCnpj,upperName,validCpf,validCnpj,normaliz
 import {bindClientFields} from './cadastro-fields.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
+import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 
 const SUPABASE_URL = "https://xtelzwclrzzlsqjecscl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3";
@@ -18,7 +19,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = { clients: [], editing: null, loading: false };
 const fields = [
   "tipo_pessoa", "nome_completo", "nome_fantasia", "cpf", "cnpj",
-  "data_nascimento", "rg", "cnh", "cnh_validade", "nacionalidade", "profissao", "inscricao_estadual", "estado_civil", "email",
+  "data_nascimento", "rg", "cnh", "nacionalidade", "profissao", "inscricao_estadual", "estado_civil", "email",
   "cep", "endereco", "numero", "complemento", "bairro", "cidade", "uf",
   "nome_pai", "nome_mae",
   ...Array.from({ length: 4 }, (_, index) => [
@@ -94,34 +95,52 @@ function render() {
   $("#list-count").textContent = `${clients.length} cliente${clients.length === 1 ? "" : "s"} exibido${clients.length === 1 ? "" : "s"}`;
   $("#empty-state").classList.toggle("hidden", clients.length > 0);
 
-  const body = $("#clients-body");
-  body.replaceChildren();
-  for (const client of clients) {
-    const row = document.createElement("tr");
-    const nameCell = document.createElement("td");
-    nameCell.append(textNode("div", client.nome_completo, "client-name"));
-    if (client.email) nameCell.append(textNode("div", client.email, "client-sub"));
-    const documentCell = textNode("td", formatDocument(client));
-    const contactCell = textNode("td", client.contato_1_numero || client.contato_2_numero || "—");
-    const typeCell = textNode("td", client.tipo_pessoa === "PJ" ? "Pessoa jurídica" : "Pessoa física");
-    const statusCell = document.createElement("td");
-    statusCell.append(textNode("span", isActive(client) ? "Ativo" : "Inativo", `badge ${isActive(client) ? "active" : "inactive"}`));
-    const actionCell = document.createElement("td");
-    const actions = document.createElement("div");
-    actions.className = "row-actions";
-    const edit = textNode("button", "Editar");
-    edit.type = "button";
-    edit.addEventListener("click", () => openClient(client));
-    const retire = textNode("button", isActive(client) ? "Retirar" : "Reativar", isActive(client) ? "danger" : "");
-    retire.type = "button";
-    retire.addEventListener("click", () => changeStatus(client));
-    const historyLink=textNode('a','Histórico');historyLink.href='/historico?cliente='+encodeURIComponent(client.id);historyLink.className='btn btn-quiet';actions.append(edit, historyLink, retire);
-    actionCell.append(actions);
-    const profile=textNode('a','Documentos e débitos','btn btn-quiet');profile.href='/locatario?cliente='+encodeURIComponent(client.id);actions.append(profile);
-    row.append(nameCell, documentCell, contactCell, typeCell, statusCell, actionCell);
-    body.append(row);
-  }
+  grade.definir(clients);
 }
+
+// Tabela padrão: todas as colunas do cadastro (as menos usadas começam escondidas em "Colunas"), duplo clique edita.
+const dataBr = (d) => d ? String(d).slice(0, 10).split("-").reverse().join("/") : "";
+const ordemData = (d) => d ? String(d).slice(0, 10) : null;
+const telefone = (n) => n ? (formatPhone(n) || n) : "";
+const grade = tabelaPadrao({
+  id: "locatarios", arquivo: "locatarios", aoAbrir: (c) => openClient(c), vazio: "Nenhum locatário para mostrar.",
+  colunas: [
+    { k: "nome", t: "Locatário", valor: (c) => c.nome_completo },
+    { k: "fantasia", t: "Nome fantasia", valor: (c) => c.nome_fantasia || "" },
+    { k: "documento", t: "CPF / CNPJ", valor: (c) => formatDocument(c) },
+    { k: "rg", t: "RG", valor: (c) => c.rg || "" },
+    { k: "cnh", t: "CNH", valor: (c) => c.cnh || "" },
+    { k: "nascimento", t: "Nascimento", valor: (c) => dataBr(c.data_nascimento), ordem: (c) => ordemData(c.data_nascimento) },
+    { k: "tel1", t: "Telefone", valor: (c) => telefone(c.contato_1_numero) },
+    { k: "resp1", t: "Contato", valor: (c) => c.contato_1_responsavel || "", oculta: true },
+    { k: "tel2", t: "Telefone 2", valor: (c) => telefone(c.contato_2_numero) },
+    { k: "resp2", t: "Contato 2", valor: (c) => c.contato_2_responsavel || "", oculta: true },
+    { k: "tel3", t: "Telefone 3", valor: (c) => telefone(c.contato_3_numero), oculta: true },
+    { k: "tel4", t: "Telefone 4", valor: (c) => telefone(c.contato_4_numero), oculta: true },
+    { k: "email", t: "E-mail", valor: (c) => c.email || "" },
+    { k: "endereco", t: "Endereço", valor: (c) => [c.endereco, c.numero, c.complemento].filter(Boolean).join(", ") },
+    { k: "bairro", t: "Bairro", valor: (c) => c.bairro || "" },
+    { k: "cidade", t: "Cidade", valor: (c) => [c.cidade, c.uf].filter(Boolean).join(" / ") },
+    { k: "cep", t: "CEP", valor: (c) => c.cep || "", oculta: true },
+    { k: "tipo", t: "Tipo", valor: (c) => c.tipo_pessoa === "PJ" ? "Pessoa jurídica" : "Pessoa física" },
+    { k: "situacao", t: "Situação", valor: (c) => isActive(c) ? "Ativo" : "Inativo", classe: (c) => isActive(c) ? "tp-verde" : "tp-vermelho" },
+    { k: "profissao", t: "Profissão", valor: (c) => c.profissao || "", oculta: true },
+    { k: "civil", t: "Estado civil", valor: (c) => c.estado_civil || "", oculta: true },
+    { k: "nacionalidade", t: "Nacionalidade", valor: (c) => c.nacionalidade || "", oculta: true },
+    { k: "ie", t: "Inscrição estadual", valor: (c) => c.inscricao_estadual || "", oculta: true },
+    { k: "mae", t: "Nome da mãe", valor: (c) => c.nome_mae || "", oculta: true },
+    { k: "pai", t: "Nome do pai", valor: (c) => c.nome_pai || "", oculta: true },
+    { k: "criado", t: "Cadastrado em", valor: (c) => dataBr(c.created_at || c.criado_em), ordem: (c) => ordemData(c.created_at || c.criado_em), oculta: true },
+  ],
+  acoes: (client) => {
+    const edit = textNode("button", "Editar", "btn btn-quiet"); edit.type = "button"; edit.addEventListener("click", () => openClient(client));
+    const historyLink = textNode("a", "Histórico", "btn btn-quiet"); historyLink.href = "/historico?cliente=" + encodeURIComponent(client.id);
+    const profile = textNode("a", "Documentos e débitos", "btn btn-quiet"); profile.href = "/locatario?cliente=" + encodeURIComponent(client.id);
+    const retire = textNode("button", isActive(client) ? "Retirar" : "Reativar", "btn btn-quiet" + (isActive(client) ? " danger" : "")); retire.type = "button"; retire.addEventListener("click", () => changeStatus(client));
+    return [edit, historyLink, profile, retire];
+  },
+});
+$("#clients-table").append(grade.el);
 
 function refreshPersonType() {
   const isCompany = $("#person-type").value === "PJ";

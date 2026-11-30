@@ -5,7 +5,7 @@ const ANTIGOS={'vazio':0,'reserva':0,'0':0,'1/4':2,'1/2':4,'3/4':6,'cheio':8,'1'
 export function nivelDoTexto(t){const s=String(t??'').trim().toLowerCase();if(!s)return null;const i=NIVEIS.findIndex(n=>n.toLowerCase()===s);return i>=0?i:(s in ANTIGOS?ANTIGOS[s]:null);}
 // Nome de cada tracinho, nas identificações de sempre: Reserva, 1/4, 1/2, 3/4, Cheio.
 export const STATUS=['Reserva (vazio)','Reserva (1/8)','1/4','Entre 1/4 e 1/2 (3/8)','1/2','Entre 1/2 e 3/4 (5/8)','3/4','Quase cheio (7/8)','Cheio'];
-export function textoCombustivel(nivel,autonomia){const n=nivel==null?'':STATUS[nivel]||'',a=Number(autonomia)>0?`autonomia ${Number(autonomia).toLocaleString('pt-BR')} km`:'';return [n,a].filter(Boolean).join(' · ');}
+export function textoCombustivel(nivel){return nivel==null?'':STATUS[nivel]||'';}
 
 const CSS=`.fuel-field{display:flex;flex-direction:column;gap:8px;grid-column:1/-1}
 .fuel-gauge{display:flex;flex-direction:column;gap:6px;user-select:none}

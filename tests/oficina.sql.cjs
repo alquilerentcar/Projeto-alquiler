@@ -438,6 +438,27 @@ await db.exec(fs.readFileSync(root+'/sql/oficina_orcamento_cliente_completo.sql'
 await db.exec(fs.readFileSync(root+'/sql/oficina_orcamento_cliente_completo.sql','utf8')); // rodar de novo não quebra
 const locC=(await one('select oficina_orcamento($1,$2) p',[tempo,mMg.id])).p.locadora;assert.ok(locC&&'cnpj' in locC,'locadora com CNPJ');assert.ok(!('papel_timbrado_path' in locC),'só os campos do cabeçalho');
 
+// Categorias cadastradas pela empresa: as 7 antigas entram sozinhas, dá para criar, renomear e desativar (sem apagar).
+const itemAntes=(await one("select id,categoria from oficina_produtos where empresa_id=$1 limit 1",[tempo]));
+await db.exec(fs.readFileSync(root+'/sql/oficina_categorias.sql','utf8'));
+await db.exec(fs.readFileSync(root+'/sql/oficina_categorias.sql','utf8')); // rodar de novo não quebra
+let cats=(await one('select oficina_categorias_listar($1) c',[tempo])).c;
+assert.deepEqual(cats.map(c=>c.chave),['pecas','uso_consumo','revenda','obra','limpeza','ferramenta','outros']);
+assert.equal((await one('select categoria from oficina_produtos where id=$1',[itemAntes.id])).categoria,itemAntes.categoria,'item continua com a categoria');
+const comb=(await one('select oficina_categoria_salvar($1,null,$2) c',[tempo,'  Combustíveis  '])).c;assert.equal(comb.chave,'combustiveis');assert.equal(comb.nome,'Combustíveis');
+await assert.rejects(()=>db.query('select oficina_categoria_salvar($1,null,$2)',[tempo,'combustíveis']),/Já existe/);
+const lub=(await one('select oficina_categoria_salvar($1,null,$2) c',[tempo,'Lubrificantes'])).c;
+cats=(await one('select oficina_categorias_listar($1) c',[tempo])).c;assert.deepEqual(cats.map(c=>c.chave).slice(-3),['combustiveis','lubrificantes','outros'],'novas antes de Outros');
+const oleoCat=(await one('select oficina_produto_salvar($1,null,$2) p',[tempo,{descricao:'OLEO 5W30 TESTE CATEGORIA',codigo_interno:'CAT-OLEO',categoria:'lubrificantes'}])).p;assert.equal(oleoCat.categoria,'lubrificantes');
+await assert.rejects(()=>db.query('select oficina_produto_salvar($1,null,$2)',[tempo,{descricao:'ITEM X',codigo_interno:'CAT-X',categoria:'nao_existe'}]),/Escolha a categoria/);
+await db.query('select oficina_categoria_salvar($1,$2,$3,false)',[tempo,lub.id,'Lubrificantes e óleos']);
+await assert.rejects(()=>db.query('select oficina_produto_salvar($1,null,$2)',[tempo,{descricao:'OUTRO OLEO',codigo_interno:'CAT-OLEO2',categoria:'lubrificantes'}]),/Escolha a categoria/,'desativada não aparece para item novo');
+assert.equal((await one('select oficina_produto_salvar($1,$2,$3) p',[tempo,oleoCat.id,{descricao:'OLEO 5W30 TESTE CATEGORIA'}])).p.categoria,'lubrificantes','item antigo continua salvando com a categoria desativada');
+cats=(await one('select oficina_categorias_listar($1) c',[tempo])).c;const l2=cats.find(c=>c.chave==='lubrificantes');assert.equal(l2.ativo,false);assert.equal(l2.nome,'Lubrificantes e óleos');assert.equal(l2.itens,1);
+assert.equal((await one('select count(*)::int n from oficina_categorias where empresa_id=$1',[tempo])).n,9,'nada apagado');
+await assert.rejects(()=>db.query('select oficina_categorias_listar($1)',[fora]),/Sem acesso/);
+await db.exec('set role authenticated');await assert.rejects(()=>db.query('select * from oficina_categorias'),/permission denied/);await db.exec('reset role');
+
 // Sem login, nada.
 await db.exec("set test.uid='';");await assert.rejects(()=>db.query('select oficina_painel($1)',[tempo]),/Sem acesso/);
 await db.close();console.log('PASS SQL: Oficina com peças por código de barras, entradas com custo médio, saídas por carro corretiva/preventiva sem estoque negativo, manutenções ligadas à Frota, responsável, rateio, serviços, nota fiscal, fotos da peça, aprovação do analista, cobrança parcelada, responsável com substituição, módulo separado, trava de saída da manutenção, financeiro, código de barras gerado, cadastro completo com lote, saídas sem carro, registro imutável, funcionário pelo CPF, fluxo do estoque (caixa, venda, devolução e resumo) compra com marca, preço e fornecedor, entrada automática na oficina quando o carro entra em manutenção e ordem de serviço com relatórios de entrada e saída.');

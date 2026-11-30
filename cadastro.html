@@ -1,0 +1,51 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="icon" href="/favicon.svg?v=20261021" type="image/svg+xml"><meta name="theme-color" content="#1d3fa8"><title>Cadastro do locatário</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ui-theme.css?v=20261006-entradas"><link rel="stylesheet" href="/cadastro-publico.css?v=20261130"></head>
+<body class="interface-v2 cadastro-publico">
+<main class="cp-main">
+ <header class="cp-topo"><div class="cp-marca" id="cp-empresa">Cadastro do locatário</div><p class="cp-sub" id="cp-sub">Carregando…</p></header>
+ <section id="cp-aviso" class="cp-cartao" hidden></section>
+ <form id="cp-form" class="cp-cartao" novalidate hidden>
+  <h2>Seus dados</h2>
+  <div class="cp-grade">
+   <label class="cp-largo"><span>Nome completo *</span><input name="nome_completo" autocomplete="name" required maxlength="160"></label>
+   <label><span>CPF *</span><input name="cpf" inputmode="numeric" autocomplete="off" required maxlength="14" placeholder="000.000.000-00"></label>
+   <label><span>Data de nascimento</span><input name="data_nascimento" type="date"></label>
+   <label><span>RG</span><input name="rg" maxlength="20"></label>
+   <label><span>Número da CNH</span><input name="cnh" inputmode="numeric" maxlength="20"></label>
+   <label><span>Estado civil</span><select name="estado_civil"><option value="">Selecione</option><option>Solteiro(a)</option><option>Casado(a)</option><option>União estável</option><option>Divorciado(a)</option><option>Viúvo(a)</option></select></label>
+   <label><span>Profissão</span><input name="profissao" maxlength="80"></label>
+   <label><span>Nacionalidade</span><input name="nacionalidade" maxlength="40" value="brasileiro(a)"></label>
+   <label><span>Telefone / WhatsApp *</span><input name="contato_1_numero" inputmode="tel" autocomplete="tel" required placeholder="(92) 99999-9999"></label>
+   <label class="cp-largo"><span>E-mail</span><input name="email" type="email" autocomplete="email" maxlength="160" placeholder="para receber o documento do carro"></label>
+   <label class="cp-largo"><span>Nome da mãe</span><input name="nome_mae" maxlength="160"></label>
+   <label class="cp-largo"><span>Nome do pai</span><input name="nome_pai" maxlength="160"></label>
+  </div>
+  <h2>Endereço</h2>
+  <div class="cp-grade">
+   <label><span>CEP</span><input name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000"></label>
+   <label class="cp-largo"><span>Rua / avenida</span><input name="endereco" autocomplete="address-line1" maxlength="160"></label>
+   <label><span>Número</span><input name="numero" maxlength="20"></label>
+   <label><span>Complemento</span><input name="complemento" maxlength="80"></label>
+   <label><span>Bairro</span><input name="bairro" maxlength="80"></label>
+   <label><span>Cidade</span><input name="cidade" autocomplete="address-level2" maxlength="80"></label>
+   <label><span>UF</span><input name="uf" maxlength="2" autocomplete="address-level1"></label>
+  </div>
+  <h2>Contatos de referência</h2>
+  <p class="cp-nota">Pessoas que podemos chamar em caso de emergência.</p>
+  <div class="cp-grade">
+   <label><span>Nome</span><input name="contato_2_responsavel" maxlength="120"></label><label><span>Telefone</span><input name="contato_2_numero" inputmode="tel" placeholder="(92) 99999-9999"></label>
+   <label><span>Nome</span><input name="contato_3_responsavel" maxlength="120"></label><label><span>Telefone</span><input name="contato_3_numero" inputmode="tel" placeholder="(92) 99999-9999"></label>
+  </div>
+  <h2>Documentos</h2>
+  <p class="cp-nota">Foto nítida, sem reflexo, ou PDF. Até 10 MB cada.</p>
+  <div class="cp-docs">
+   <label class="cp-doc"><span>CNH (frente e verso aberta) *</span><input type="file" name="arq_cnh" accept="image/jpeg,image/png,image/webp,application/pdf"><small></small></label>
+   <label class="cp-doc"><span>RG</span><input type="file" name="arq_rg" accept="image/jpeg,image/png,image/webp,application/pdf"><small></small></label>
+   <label class="cp-doc"><span>Comprovante de residência</span><input type="file" name="arq_comprovante" accept="image/jpeg,image/png,image/webp,application/pdf"><small></small></label>
+  </div>
+  <label class="cp-aceite"><input type="checkbox" name="aceite" required> <span>Confirmo que as informações são verdadeiras e autorizo a locadora a usá-las para o cadastro e a locação.</span></label>
+  <p id="cp-erro" class="cp-erro" role="alert"></p>
+  <button class="btn btn-primary cp-enviar" type="submit">Enviar cadastro</button>
+ </form>
+</main>
+<script type="module" src="/cadastro-publico.mjs?v=20261130"></script>
+</body></html>

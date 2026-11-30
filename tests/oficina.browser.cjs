@@ -7,6 +7,7 @@ const seed=()=>{
   {id:'p2',descricao:'Pastilha de freio',codigo_barras:'7890000000099',codigo_interno:null,unidade:'JG',saldo:1,estoque_minimo:2,custo_medio:80,localizacao:'B2',ativo:true}];
  const manutencoes=[{id:'m1',numero:1,placa:'QZA3C46',veiculo:'VW TERA',tipo:'corretiva',motivo:'Barulho na suspensão',status:'aberta',entrada_em:'2026-11-13T12:00:00Z',pecas:0,custo_pecas:0,valor_servicos:0,carro_id:'c1',responsavel_cliente_id:'cl1',responsavel_nome:'LOCATÁRIO FICTÍCIO'}];
  const servicos=[{id:'s1',descricao:'Alinhamento',categoria:'suspensao',valor_padrao:80}];
+ const cats=[['pecas','Peças'],['uso_consumo','Uso e consumo'],['revenda','Revenda'],['obra','Construção em andamento'],['limpeza','Material de limpeza'],['ferramenta','Ferramenta'],['outros','Outros']].map(([chave,nome],i)=>({id:'cat'+i,chave,nome,ativo:true,itens:chave==='pecas'?2:0}));
  let cobrada=false,orcStatus='em_elaboracao';
  const orc=()=>({empresa:{razao_social:'TEMPO DA MECANICA LTDA',cnpj:'11222333000181'},rateio:{corretiva:50,preventiva:0},
   manutencao:{...manutencoes[0],km:15010,orcamento_status:orcStatus,cobranca_debito_id:cobrada?'d1':null,cobrada_em:cobrada?'2026-11-14T12:00:00Z':null},veiculo:{placa:'QZA3C46',marca:'VW',modelo:'TERA',ano:2025,cor:'BRANCO'},responsavel:{nome:'LOCATÁRIO FICTÍCIO'},
@@ -56,6 +57,8 @@ const seed=()=>{
    {id:'s1',tipo:'saida',destino:'manutencao',criado_em:'2026-11-21T12:00:00Z',produto:'Sensor de combustível',unidade:'UN',quantidade:-1,valor:150,saldo_depois:1,placa:'QZA3C46',manutencao:1,natureza:'corretiva'},
    {id:'s2',tipo:'saida',destino:'uso_consumo',destino_descricao:'Limpeza da oficina',criado_em:'2026-11-22T12:00:00Z',produto:'Estopa',unidade:'UN',quantidade:-3,valor:6,saldo_depois:7}],error:null};
   if(name==='oficina_movimentos_cobranca')return {data:[{id:'s1',natureza:'avaria',total:210,pct_locatario:100,valor_locatario:210,valor_empresa:0,responsavel:'LOCATÁRIO FICTÍCIO',situacao:'aprovado'}],error:null};
+  if(name==='oficina_categorias_listar')return {data:cats.map(c=>({...c})),error:null};
+  if(name==='oficina_categoria_salvar'){if(!args.p_id){const c={id:'catn'+cats.length,chave:args.p_nome.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'_'),nome:args.p_nome.trim(),ativo:true,itens:0};cats.splice(cats.length-1,0,c);return {data:c,error:null};}const c=cats.find(x=>x.id===args.p_id);c.nome=args.p_nome;c.ativo=args.p_ativo;return {data:c,error:null};}
   return {data:null,error:null};}};
 };
 const routes=page=>page.route('https://qa.test/**',route=>{
@@ -240,6 +243,31 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   const topoDepois=await page.evaluate(()=>{for(let n=document.querySelector('#oficina');n;n=n.parentElement){const o=getComputedStyle(n).overflowY;if(n.scrollHeight>n.clientHeight&&/(auto|scroll)/.test(o))return n.scrollTop;}return document.scrollingElement.scrollTop;});
   assert.ok(Math.abs(topoDepois-topoAntes)<40,`rolagem mantida (${topoAntes} → ${topoDepois})`);
   page.removeAllListeners('dialog');await page.setViewportSize({width:1366,height:900});
+  // Categorias do estoque: cadastra uma nova, ela aparece no filtro; desativar pede confirmação e não apaga.
+  page=await open('secao=estoque');await page.getByText('Patrimônio por categoria').waitFor();
+  await page.locator('button',{hasText:'Categorias'}).click();const dCat=page.locator('dialog[open]');await dCat.getByText('Categorias do estoque').waitFor();
+  await dCat.getByLabel('Nome da nova categoria').fill('Combustíveis');await dCat.locator('button',{hasText:'Adicionar'}).click();
+  await dCat.locator('tr',{hasText:'Combustíveis'}).waitFor();assert.deepEqual(await page.evaluate(()=>window.calls.findLast(c=>c.name==='oficina_categoria_salvar').args.p_nome),'Combustíveis');
+  page.once('dialog',d=>d.accept());await dCat.locator('tr',{hasText:'Peças'}).locator('button',{hasText:'Desativar'}).click();
+  await dCat.locator('tr',{hasText:'Peças'}).getByText('Desativada').waitFor();
+  await page.screenshot({path:path.join(qa,'oficina-categorias.png')});
+  await dCat.locator('button',{hasText:'Fechar'}).click();await page.getByText('Categorias atualizadas.').waitFor();
+  const opcoes=await page.getByLabel('Filtro do estoque').locator('option').allInnerTexts();assert.ok(opcoes.includes('Combustíveis'),'nova categoria no filtro');assert.ok(opcoes.includes('Peças'),'desativada com itens continua no filtro');
+  // Tabela padrão: clicar na célula mostra o conteúdo inteiro; o título ordena; escolher colunas; duplo clique edita.
+  await page.locator('#oficina .tp-tabela td[data-tp-col="item"]',{hasText:'Pastilha de freio'}).click();
+  assert.match(await page.locator('#oficina .tp-celula').innerText(),/Item[\s\S]*Pastilha de freio/);
+  await page.locator('#oficina .tp-ordenar[title="Ordenar por Em estoque"]').click();
+  let saldos=await page.locator('#oficina .tp-tabela td[data-tp-col="saldo"]').allInnerTexts();const nums=saldos.map(t=>Number(t.split(' ')[0].replace(',','.')));assert.deepEqual(nums,[...nums].sort((a,b)=>a-b),'ordenado do menor para o maior');
+  await page.locator('#oficina .tp-ordenar[title="Ordenar por Em estoque"]').click();saldos=(await page.locator('#oficina .tp-tabela td[data-tp-col="saldo"]').allInnerTexts()).map(t=>Number(t.split(' ')[0].replace(',','.')));assert.deepEqual(saldos,[...saldos].sort((a,b)=>b-a),'depois do maior para o menor');
+  await page.locator('#oficina .tp-btn',{hasText:'Colunas'}).click();await page.locator('#oficina .tp-colunas label',{hasText:'Marca'}).locator('input').uncheck();
+  assert.equal(await page.locator('#oficina .tp-tabela th',{hasText:'Marca'}).count(),0,'coluna escondida');
+  await page.screenshot({path:path.join(qa,'oficina-tabela-padrao.png')});
+  await page.keyboard.press('Escape');await page.locator('#oficina .tp').screenshot({path:path.join(qa,'oficina-tabela-padrao-2.png')});await page.locator('#oficina .tp-scroll').evaluate(e=>{e.scrollLeft=e.scrollWidth;});await page.locator('#oficina .tp').screenshot({path:path.join(qa,'oficina-tabela-padrao-3.png')});await page.locator('#oficina .tp-scroll').evaluate(e=>{e.scrollLeft=0;});await page.locator('#oficina .tp-btn',{hasText:'Colunas'}).click();
+  await page.locator('#oficina .tp-colunas button',{hasText:'Mostrar todas'}).click();await page.keyboard.press('Escape');
+  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(400);await page.locator('#oficina .tp').screenshot({path:path.join(qa,'oficina-tabela-celular.png')});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'sem rolagem lateral no celular');await page.setViewportSize({width:1366,height:900});
+  await page.locator('#oficina .tp-tabela td[data-tp-col="item"]',{hasText:'Pastilha de freio'}).dblclick();await page.locator('dialog[open]').getByText('Editar item').waitFor();
+
   // Estoque: histórico mostra cada carro que usou o sensor e quanto resta.
   page=await open('secao=estoque');await page.locator('#oficina tbody tr',{hasText:'Sensor de combustível'}).locator('button',{hasText:'Histórico'}).click();
   await page.locator('#oficina-dialog').getByText('Saíram 3 para 3 carro(s)',{exact:false}).waitFor();const hist=await page.locator('#oficina-dialog').innerText();
@@ -293,6 +321,14 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   await page.getByLabel('Saídas',{exact:true}).uncheck();txt=await page.locator('#oficina table').innerText();assert.doesNotMatch(txt,/Limpeza da oficina/);assert.match(txt,/NF 9/);
   await page.getByLabel('Saídas',{exact:true}).check();await page.getByLabel('Entradas',{exact:true}).uncheck();txt=await page.locator('#oficina table').innerText();assert.doesNotMatch(txt,/NF 9/);assert.match(txt,/QZA3C46/);
   await page.screenshot({path:path.join(qa,'oficina-relatorio-periodo.png'),fullPage:true});
+  // Movimentos na tabela padrão: ordenar por custo e baixar a planilha com o período no nome.
+  await page.locator('#oficina .tp-ordenar[title="Ordenar por Custo"]').click();await page.locator('#oficina .tp-ordenar[title="Ordenar por Custo"]').click();
+  const custos=await page.locator('#oficina .tp-tabela td[data-tp-col="custo"]').allInnerTexts();assert.equal(custos[0].replace(/\s/g,' '),'R$ 150,00','maior custo primeiro');
+  const [csvMov]=await Promise.all([page.waitForEvent('download'),page.locator('#oficina .tp-btn',{hasText:'Baixar planilha'}).click()]);assert.match(csvMov.suggestedFilename(),/^movimentos-estoque-\d{4}-\d{2}-\d{2}-a-\d{4}-\d{2}-\d{2}\.csv$/);
+  await page.locator('#oficina .tp').screenshot({path:path.join(qa,'oficina-movimentos-tabela.png')});
+  // Movimentos em PDF timbrado, com o mesmo filtro da tela.
+  const [dl]=await Promise.all([page.waitForEvent('download',{timeout:30000}),page.locator('#oficina button',{hasText:'Relatório em PDF'}).click()]);
+  assert.match(dl.suggestedFilename(),/^movimentos-estoque-.*\.pdf$/);const pdfMov=fs.readFileSync(await dl.path());assert.equal(pdfMov.subarray(0,4).toString(),'%PDF');fs.writeFileSync(path.join(qa,'movimentos-estoque.pdf'),pdfMov);
   assert.deepEqual(page.errors,[]);
   console.log('oficina.browser ok');
  }finally{await browser.close();}

@@ -89,15 +89,16 @@ const pageRoutes=page=>page.route('https://qa.test/**',route=>{
       assert.equal(await back.getAttribute('href'),'locacao-painel.html?locacao=nova',screen);
     }
 
-    await page.goto('https://qa.test/locacoes');await page.locator('#rental-body tr').first().waitFor();
+    await page.goto('https://qa.test/locacoes');await page.locator('#rental-table tbody tr').first().waitFor();
+    await page.locator('#rental-table .tp').screenshot({path:path.join(root,'tmp','qa','locacoes-tabela.png')});
     assert.equal(await page.locator('#operation-dialog').count(),1);
-    const row=page.locator('#rental-body tr',{hasText:'CLIENTE SEM EMAIL'});
+    const row=page.locator('#rental-table tbody tr',{hasText:'CLIENTE SEM EMAIL'});
     assert.equal(await row.locator('.table-actions button',{hasText:'Gerenciar etapas'}).count(),0);
-    assert.equal(await page.locator('#rental-body tr',{hasText:'CLIENTE COM EMAIL'}).first().locator('.table-actions button',{hasText:'Encerrar'}).count(),1,'locação ativa com Encerrar na lista');assert.equal(await row.locator('.table-actions button',{hasText:'Encerrar'}).count(),0,'reservada sem Encerrar');
+    assert.equal(await page.locator('#rental-table tbody tr',{hasText:'CLIENTE COM EMAIL'}).first().locator('.table-actions button',{hasText:'Encerrar'}).count(),1,'locação ativa com Encerrar na lista');assert.equal(await row.locator('.table-actions button',{hasText:'Encerrar'}).count(),0,'reservada sem Encerrar');
     await row.locator('.table-actions button',{hasText:'Abrir locação'}).click();
     await page.waitForURL('**/locacao-painel.html?locacao=nova');
 
-    const form=async(viewport={width:1280,height:900})=>{const p=await open('nova',true,viewport);await p.goto('https://qa.test/locacoes');await p.locator('#rental-body tr').first().waitFor();await p.locator('#new-rental').click();await p.locator('#rental-dialog[open]').waitFor();return p;};
+    const form=async(viewport={width:1280,height:900})=>{const p=await open('nova',true,viewport);await p.goto('https://qa.test/locacoes');await p.locator('#rental-table tbody tr').first().waitFor();await p.locator('#new-rental').click();await p.locator('#rental-dialog[open]').waitFor();return p;};
     page=await form();
     await page.locator('#rental-client-search').fill('com email');
     assert.equal(await page.locator('#rental-client').inputValue(),'comEmail');

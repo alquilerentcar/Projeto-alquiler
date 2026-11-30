@@ -126,7 +126,7 @@ fs.mkdirSync(path.join(root, "tmp", "qa"), { recursive: true });
     });
     let child = page.frames().find((f) => f !== page.mainFrame());
     assert(child);
-    await child.waitForSelector("#clients-body", { state: "attached" });
+    await child.waitForSelector("#clients-table .tp-tabela", { state: "attached" });
     await child.waitForFunction(() =>
       /0/.test(document.querySelector("#list-count")?.textContent || ""),
     );

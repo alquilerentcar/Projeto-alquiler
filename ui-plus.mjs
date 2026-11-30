@@ -39,7 +39,10 @@ function botaoMenu(){const brand=document.querySelector('.sidebar .sidebar-brand
  const sb=brand.closest('.sidebar');sb.querySelectorAll('.professional-menu :is(.menu-link,summary)').forEach(x=>{if(!x.title)x.title=x.textContent.trim();});
  sb.addEventListener('click',e=>{const s=e.target.closest('.professional-menu summary');if(s&&document.documentElement.classList.contains('menu-recolhido')){alternar(false);s.parentElement.open=true;e.preventDefault();}});}
 
-function varrer(raiz){if(raiz.nodeType!==1)return;if(raiz.matches?.('select'))colorir(raiz);raiz.querySelectorAll?.('select').forEach(colorir);if(raiz.matches?.('table'))rotular(raiz);raiz.querySelectorAll?.('table').forEach(rotular);const t=raiz.closest?.('table');if(t)rotular(t);}
+// Toda tabela das telas ganha o padrão (ordenar, ver a célula, colunas, planilha); as que não servem continuam em cartões no celular.
+let melhorar=null;import('./tabela-padrao.mjs?v=20261130').then(m=>{melhorar=m.melhorarTabela;document.querySelectorAll('table').forEach(t=>{melhorar(t);});}).catch(()=>{});
+const tratarTabela=t=>{if(melhorar)melhorar(t);rotular(t);};
+function varrer(raiz){if(raiz.nodeType!==1)return;if(raiz.matches?.('select'))colorir(raiz);raiz.querySelectorAll?.('select').forEach(colorir);if(raiz.matches?.('table'))tratarTabela(raiz);raiz.querySelectorAll?.('table').forEach(tratarTabela);const t=raiz.closest?.('table');if(t)tratarTabela(t);}
 
 export function iniciar(){
  import('./cadastro-ajuda.mjs?v=20261128').then(x=>x.iniciarCadastros()).catch(()=>{});

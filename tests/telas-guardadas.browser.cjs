@@ -111,7 +111,7 @@ fs.mkdirSync(path.join(root, "tmp", "qa"), { recursive: true });
     const contextCalls=()=>page.evaluate(()=>(window.rpcLog||[]).filter(x=>x==='acessos_contexto').length);
     await page.goto(base+'/app?rota='+encodeURIComponent('/cadastros/clientes'));
     await page.waitForFunction(()=>window.bgNavigationMetrics?.length===1);
-    let child=page.frames().find(f=>f!==page.mainFrame());await child.waitForSelector('#clients-body',{state:'attached'});
+    let child=page.frames().find(f=>f!==page.mainFrame());await child.waitForSelector('#clients-table .tp-tabela',{state:'attached'});
     assert.equal(await contextCalls(),1,'a tela usa o acesso conferido pela moldura');
     // Visita várias telas e volta: as já abertas reaparecem sem recarregar.
     let n=1;for(const href of ['carros.html','fornecedores.html','locacoes.html','frota.html'])assert.equal((await nav(href,++n)).source,'loaded',href);

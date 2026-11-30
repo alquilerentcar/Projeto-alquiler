@@ -2,6 +2,7 @@ import {vehicleMileage} from './relatorios-frota.mjs';
 import {vehicleSituation} from './veiculos-situacao.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
+import {tabelaPadrao} from "./tabela-padrao.mjs?v=20261130";
 
 const db = createClient("https://xtelzwclrzzlsqjecscl.supabase.co", "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3");
 await requireAuth(db);
@@ -37,12 +38,15 @@ function date(value) { return value ? value.split("-").reverse().join("/") : "�
 function value(form, name) { return form.elements.namedItem(name).value.trim(); }
 function nullable(form, name) { return value(form, name) || null; }
 function rowButton(row, callback) {
-  const cell = document.createElement("td");
+  const cell = document.createElement("td");cell.append(...carButtons(row,callback));
+  return cell;
+}
+// Botões de cada veículo (Editar, CRLV, Histórico, Frota).
+function carButtons(row, callback) {
   const button = el("button", "Editar", "btn btn-quiet");
   button.type = "button"; if(row.empresa_id && row.empresa_id !== company.id){button.disabled=true;button.title="Edite o cadastro na empresa proprietária do veículo.";}
   button.addEventListener("click", () => callback(row));
-  const history=el('a','Histórico completo','btn btn-quiet');history.href='/historico?carro='+encodeURIComponent(row.id);const fleet=el('a','Ver frota','btn btn-quiet');fleet.href='/frota?placa='+encodeURIComponent(row.placa);const docs=el('button','CRLV','btn btn-quiet');docs.type='button';docs.onclick=()=>import('./carro-documentos.mjs?v=20261128b').then(m=>m.abrirDocumentos(db,company,{id:row.id,placa:row.placa,empresa_id:row.empresa_id||company.id}));cell.append(button,docs,history,fleet);
-  return cell;
+  const history=el('a','Histórico completo','btn btn-quiet');history.href='/historico?carro='+encodeURIComponent(row.id);const fleet=el('a','Ver frota','btn btn-quiet');fleet.href='/frota?placa='+encodeURIComponent(row.placa);const docs=el('button','CRLV','btn btn-quiet');docs.type='button';docs.onclick=()=>import('./carro-documentos.mjs?v=20261128b').then(m=>m.abrirDocumentos(db,company,{id:row.id,placa:row.placa,empresa_id:row.empresa_id||company.id}));return [button,docs,history,fleet];
 }
 const situation=row=>vehicleSituation(row,state.periods,state.rentals,state.occupations,state.verified);
 async function loadCars(force = true) {
@@ -65,14 +69,32 @@ function renderCars() {
   $("#cars-rented").textContent = state.cars.filter((r) => situation(r).status === "Locado").length;
   $("#cars-maintenance").textContent = state.cars.filter((r) => situation(r).status === "Manutenção").length;
   if(!state.verified)$("#cars-available").textContent="—"; $("#cars-count").textContent = `${rows.length} de ${state.cars.length} carros`;
-  const body = $("#cars-body"); body.replaceChildren();
-  for (const row of rows) {
-    const tr = document.createElement("tr"),reading=vehicleMileage(row,state.readings,state.occupations);
-    tr.append(td(row.placa), td([row.marca, row.modelo].filter(Boolean).join(" ") || "—"), td(row.ano), td(reading.km==null?(state.kmError?'Consulta indisponível':'Não informado'):Number(reading.km).toLocaleString('pt-BR')+' km'),td(reading.date?new Date(reading.date).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'}):'Data não informada'),td(row.proprietario_nome), td(money(row.valor_diaria)), td(money(row.caucao)), td(state.clients.find(c=>c.id===situation(row).clientId)?.nome||situation(row).person||'—'), td(situation(row).status), rowButton(row, openCar));
-    body.append(tr);
-  }
+  carsGrid?.definir(rows);
   $("#cars-empty").classList.toggle("hidden", rows.length > 0);
 }
+// Tabela padrão de veículos: todas as colunas, rolagem para o lado, ordenar, clicar na célula, duplo clique edita.
+const STATUS_TOM={'Disponível':'tp-verde','Manutenção':'tp-laranja','Revisão':'tp-laranja','Indisponível':'tp-vermelho','Situação a confirmar':'tp-laranja'};
+const ownCar=row=>!row.empresa_id||row.empresa_id===company.id;
+const carsGrid=page==='carros'&&$('#cars-body')?tabelaPadrao({id:'veiculos',arquivo:'veiculos',vazio:'Nenhum carro encontrado.',aoAbrir:row=>{if(ownCar(row))openCar(row);},
+ colunas:[
+  {k:'placa',t:'Placa',valor:r=>r.placa},
+  {k:'carro',t:'Carro',valor:r=>[r.marca,r.modelo].filter(Boolean).join(' ')||'—'},
+  {k:'ano',t:'Ano',valor:r=>r.ano||'',ordem:r=>r.ano?Number(String(r.ano).slice(0,4)):null},
+  {k:'cor',t:'Cor',valor:r=>r.cor||''},
+  {k:'km',t:'KM atual',num:true,valor:r=>{const k=vehicleMileage(r,state.readings,state.occupations).km;return k==null?(state.kmError?'Consulta indisponível':'Não informado'):Number(k).toLocaleString('pt-BR')+' km';},ordem:r=>{const k=vehicleMileage(r,state.readings,state.occupations).km;return k==null?null:Number(k);}},
+  {k:'km_data',t:'Data do KM',valor:r=>{const d=vehicleMileage(r,state.readings,state.occupations).date;return d?new Date(d).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'}):'';},ordem:r=>vehicleMileage(r,state.readings,state.occupations).date||null},
+  {k:'proprietario',t:'Proprietário',valor:r=>r.proprietario_nome||''},
+  {k:'prop_doc',t:'Documento do proprietário',valor:r=>r.proprietario_documento||'',oculta:true},
+  {k:'diaria',t:'Diária',num:true,valor:r=>r.valor_diaria==null?'':money(r.valor_diaria),ordem:r=>r.valor_diaria==null?null:Number(r.valor_diaria)},
+  {k:'caucao',t:'Caução',num:true,valor:r=>r.caucao==null?'':money(r.caucao),ordem:r=>r.caucao==null?null:Number(r.caucao)},
+  {k:'locatario',t:'Locatário atual',valor:r=>state.clients.find(c=>c.id===situation(r).clientId)?.nome||situation(r).person||''},
+  {k:'situacao',t:'Situação',valor:r=>situation(r).status,classe:r=>STATUS_TOM[situation(r).status]||''},
+  {k:'local',t:'Localização',valor:r=>r.localizacao||''},
+  {k:'renavam',t:'Renavam',valor:r=>r.renavam||'',oculta:true},
+  {k:'chassi',t:'Chassi',valor:r=>r.chassi||'',oculta:true},
+  {k:'obs',t:'Observações',valor:r=>r.observacoes||'',oculta:true}],
+ acoes:row=>carButtons(row,openCar)}):null;
+if(carsGrid){const old=$('#cars-body').closest('.table-scroll');old.replaceWith(carsGrid.el);}
 function openCar(row = null) {
   state.editing = row?.id || null;
   const form = $("#car-form"); form.reset();

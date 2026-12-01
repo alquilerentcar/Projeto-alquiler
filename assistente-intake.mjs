@@ -12,7 +12,7 @@ export function intakePayload(draft){
  if(!data.nome_completo)throw Error('Informe o nome completo.');
  data.nome_completo=upperName(data.nome_completo);for(const key of ['nome_pai','nome_mae',...Array.from({length:4},(_,i)=>'contato_'+(i+1)+'_responsavel')])if(data[key])data[key]=upperName(data[key]);if(data.email)data.email=data.email.toLowerCase();if(!data.contato_1_responsavel)data.contato_1_responsavel=data.nome_completo;
  if(data.email&&!validEmail(data.email))throw Error('Confira o e-mail antes de cadastrar.');
- if(!data.cpf||!validCpf(data.cpf))throw Error('CPF inválido. Confira os dígitos diretamente no documento antes de cadastrar.');
+ if(!data.cpf)throw Error('Informe o CPF antes de cadastrar.');
  if(data.cep&&data.cep.length!==8)throw Error('Confira o CEP com oito dígitos.');
  for(const key of Object.keys(data).filter(k=>/^contato_\d_numero$/.test(k)))if(data[key]&&![10,11].includes(data[key].length))throw Error('Confira o telefone com DDD.');
  if(data.data_nascimento&&!/^\d{4}-\d{2}-\d{2}$/.test(data.data_nascimento))throw Error('Confira a data de nascimento no formato AAAA-MM-DD.');

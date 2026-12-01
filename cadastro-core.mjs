@@ -12,7 +12,7 @@ export function validPhone(value){const s=normalizePhone(value);return /^[1-9]\d
 export function formatPhone(value){const s=normalizePhone(value);return s.length===11?s.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3'):s.length===10?s.replace(/(\d{2})(\d{4})(\d{4})/,'($1) $2-$3'):s;}
 export const validEmail=value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value??'').trim());
 export function verifyDraft(input){const draft={...input},warnings=[];for(const key of ['nome_completo','nome_fantasia','nome_pai','nome_mae',...Array.from({length:4},(_,i)=>'contato_'+(i+1)+'_responsavel')])if(draft[key])draft[key]=upperName(draft[key]);
- if(draft.cpf){if(!validCpf(draft.cpf)){draft.cpf='';warnings.push('CPF lido com dígitos inválidos. Confira no documento; nenhum número foi adivinhado.');}else draft.cpf=onlyDigits(draft.cpf);}
+ if(draft.cpf)draft.cpf=onlyDigits(draft.cpf);
  if(draft.cnpj){if(!validCnpj(draft.cnpj)){draft.cnpj='';warnings.push('Confira o CNPJ no documento.');}else draft.cnpj=normalizeCnpj(draft.cnpj);}
  if(draft.cep){if(onlyDigits(draft.cep).length!==8||/[A-Z]/i.test(draft.cep)){draft.cep='';warnings.push('CEP ilegível ou incompleto. Confira os oito dígitos; letras não foram trocadas por números.');}else draft.cep=onlyDigits(draft.cep);}
  if(draft.cnh){const value=onlyDigits(draft.cnh);if(value.length!==11){draft.cnh='';warnings.push('Confira o número de registro da CNH com 11 dígitos. Não confundir com CPF ou RG.');}else draft.cnh=value;}

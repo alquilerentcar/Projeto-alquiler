@@ -50,8 +50,8 @@ function ligarCnpj(form,inp){if(inp.dataset.ajuda)return;inp.dataset.ajuda='1';l
  inp.addEventListener('blur',rodar);inp.addEventListener('input',()=>{if(normalizeCnpj(inp.value).length===14)rodar();else{dica(inp,'');inp.setCustomValidity('');}});}
 
 function ligarCpf(inp){if(inp.dataset.ajuda)return;inp.dataset.ajuda='1';
- const rodar=()=>{const d=onlyDigits(inp.value);if(!d){dica(inp,'');inp.setCustomValidity('');return;}if(d.length<11){dica(inp,'CPF incompleto.','erro');return;}
-  if(!validCpf(d)){dica(inp,'CPF inválido: confira os números.','erro');inp.setCustomValidity('CPF inválido: confira os números.');return;}inp.setCustomValidity('');inp.value=formatCpf(d);dica(inp,'CPF válido.','ok');};
+ // CPF: só formata (a conferência dos dígitos foi tirada a pedido; não bloqueia o cadastro).
+ const rodar=()=>{const d=onlyDigits(inp.value);inp.setCustomValidity('');dica(inp,'');if(d.length===11)inp.value=formatCpf(d);};
  inp.addEventListener('blur',rodar);inp.addEventListener('input',()=>{if(onlyDigits(inp.value).length===11)rodar();else{dica(inp,'');inp.setCustomValidity('');}});}
 
 function ligarTelefone(inp,celular){if(inp.dataset.ajuda)return;inp.dataset.ajuda='1';

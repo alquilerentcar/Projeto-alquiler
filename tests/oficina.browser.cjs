@@ -57,6 +57,8 @@ const seed=()=>{
    {id:'s1',tipo:'saida',destino:'manutencao',criado_em:'2026-11-21T12:00:00Z',produto:'Sensor de combustível',unidade:'UN',quantidade:-1,valor:150,saldo_depois:1,placa:'QZA3C46',manutencao:1,natureza:'corretiva'},
    {id:'s2',tipo:'saida',destino:'uso_consumo',destino_descricao:'Limpeza da oficina',criado_em:'2026-11-22T12:00:00Z',produto:'Estopa',unidade:'UN',quantidade:-3,valor:6,saldo_depois:7}],error:null};
   if(name==='oficina_movimentos_cobranca')return {data:[{id:'s1',natureza:'avaria',total:210,pct_locatario:100,valor_locatario:210,valor_empresa:0,responsavel:'LOCATÁRIO FICTÍCIO',situacao:'aprovado'}],error:null};
+  if(name==='oficina_veiculos_clientes_listar')return {data:[{id:'vc1',placa:'PXY1A23',marca:'FIAT',modelo:'UNO',ano:'2015',cor:'PRATA',proprietario_nome:'CARLOS CLIENTE',proprietario_documento:'52998224725',telefone:'92988887777',visitas:2,ultima_entrada:'2026-11-20T12:00:00Z',aberta:null,crlv_path:null}],error:null};
+  if(name==='oficina_veiculo_cliente_salvar')return {data:{id:'vc2',placa:String(args.p_dados.placa).toUpperCase().replace(/[^A-Z0-9]/g,'')},error:null};
   if(name==='oficina_categorias_listar')return {data:cats.map(c=>({...c})),error:null};
   if(name==='oficina_categoria_salvar'){if(!args.p_id){const c={id:'catn'+cats.length,chave:args.p_nome.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'_'),nome:args.p_nome.trim(),ativo:true,itens:0};cats.splice(cats.length-1,0,c);return {data:c,error:null};}const c=cats.find(x=>x.id===args.p_id);c.nome=args.p_nome;c.ativo=args.p_ativo;return {data:c,error:null};}
   return {data:null,error:null};}};
@@ -316,6 +318,21 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   const av=await page.evaluate(()=>window.calls.find(c=>c.name==='oficina_saida_avulsa').args);assert.equal(av.p_destino,'uso_consumo');assert.equal(av.p_descricao,'Ferramenta do box 2');assert.deepEqual(av.p_itens,[{produto_id:'p2',quantidade:1}]);
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='oficina_saida'&&!c.args.p_manutencao).length),0);
   // Relatório do período: marcar entradas e/ou saídas e ver o que será cobrado.
+  // Veículos de clientes: lista, cadastro e a placa preenchendo a Nova manutenção.
+  page=await open('secao=clientes');await page.locator('#oficina .tp-tabela td[data-tp-col="placa"]',{hasText:'PXY1A23'}).waitFor();
+  let txtC=await page.locator('#oficina .tp-tabela').innerText();assert.match(txtC,/CARLOS CLIENTE/);assert.match(txtC,/529\.982\.247-25/);assert.match(txtC,/\(92\) 98888-7777/);
+  await page.locator('#oficina button',{hasText:'Cadastrar veículo de cliente'}).click();let dC=page.locator('dialog[open]');
+  await dC.getByLabel('Placa *').fill('rst-4u56');await dC.getByLabel('Modelo').fill('HB20');await dC.getByLabel('Cliente (dono do veículo) *').fill('Ana Cliente');await dC.getByLabel('Telefone').fill('92 99777-6666');
+  await dC.locator('button',{hasText:'Salvar'}).click();await page.getByText('Veículo cadastrado: RST4U56.').waitFor();
+  let callC=await page.evaluate(()=>window.calls.findLast(c=>c.name==='oficina_veiculo_cliente_salvar').args);assert.equal(callC.p_id,null);assert.equal(callC.p_dados.proprietario_nome,'Ana Cliente');assert.equal(callC.p_dados.placa,'rst-4u56');
+  await page.locator('#oficina .tp-tabela tr',{hasText:'PXY1A23'}).locator('button',{hasText:'Abrir manutenção'}).click();dC=page.locator('dialog[open]');await dC.getByText('Veículo de cliente cadastrado').waitFor();
+  assert.equal(await dC.getByLabel('Cliente (veículo de fora)').inputValue(),'CARLOS CLIENTE');assert.equal(await dC.getByLabel('Veículo (modelo e ano)').inputValue(),'FIAT UNO 2015');
+  await page.screenshot({path:path.join(qa,'oficina-veiculo-cliente-manutencao.png')});
+  // Placa nova de fora: abre a manutenção e já salva o veículo do cliente.
+  await dC.getByLabel('Placa do veículo').fill('NOV1A11');await dC.getByLabel('Cliente (veículo de fora)').fill('PEDRO FORA');await dC.getByLabel('Veículo (modelo e ano)').fill('GOL 2012');
+  await dC.locator('textarea').fill('Barulho no motor');await dC.locator('button',{hasText:'Abrir manutenção'}).click();await page.getByText('Veículo salvo em Veículos de clientes',{exact:false}).waitFor();
+  callC=await page.evaluate(()=>window.calls.findLast(c=>c.name==='oficina_veiculo_cliente_salvar').args.p_dados);assert.deepEqual(callC,{placa:'NOV1A11',modelo:'GOL 2012',proprietario_nome:'PEDRO FORA'});
+  page=await open('secao=clientes');await page.locator('#oficina .tp-tabela td[data-tp-col="placa"]',{hasText:'PXY1A23'}).waitFor();await page.locator('#oficina .tp').screenshot({path:path.join(qa,'oficina-veiculos-clientes.png')});
   page=await open('secao=movimentos');await page.getByText('Será cobrado').waitFor();
   let txt=await page.locator('#oficina').innerText();assert.match(txt,/R\$\s?210,00 de LOCATÁRIO FICTÍCIO \(100% de R\$\s?210,00\)/);assert.match(txt,/Batida \/ avaria/);assert.match(txt,/Aprovado, falta cobrar/);assert.match(txt,/R\$\s?210,00 a cobrar/);assert.match(txt,/Limpeza da oficina/);
   await page.getByLabel('Saídas',{exact:true}).uncheck();txt=await page.locator('#oficina table').innerText();assert.doesNotMatch(txt,/Limpeza da oficina/);assert.match(txt,/NF 9/);

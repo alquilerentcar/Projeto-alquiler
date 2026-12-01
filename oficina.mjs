@@ -17,7 +17,7 @@ const btn=(text,cls='btn btn-quiet')=>{const b=el('button',text,cls);b.type='but
 const missing=e=>e?.code==='PGRST202'||/Could not find the function|schema cache|function .* does not exist/i.test(e?.message||'');
 const SETUP='Sem acesso à Oficina. Confira se o módulo Oficina está liberado para a empresa e para o seu usuário em Acessos (e se sql/oficina_modulo.sql foi aplicado).';
 const ORC_STATUS={em_elaboracao:'Em elaboração',aguardando_aprovacao:'Aguardando aprovação',aprovado:'Aprovado',reprovado:'Reprovado'};
-const ABAS=[['manutencoes','Manutenções'],['saida','Retirar peça'],['fotos','Fotos pendentes'],['entrada','Entrada de peças'],['notas','Notas fiscais'],['estoque','Estoque'],['aprovacoes','Aprovações'],['financeiro','Financeiro'],['movimentos','Movimentos'],['servicos','Serviços e ajustes']];
+const ABAS=[['manutencoes','Manutenções'],['clientes','Veículos de clientes'],['saida','Retirar peça'],['fotos','Fotos pendentes'],['entrada','Entrada de peças'],['notas','Notas fiscais'],['estoque','Estoque'],['aprovacoes','Aprovações'],['financeiro','Financeiro'],['movimentos','Movimentos'],['servicos','Serviços e ajustes']];
 // Categorias do estoque: vêm do cadastro da empresa (oficina_categorias); esta lista é só a reserva se o banco ainda não tiver.
 const CAT_ITEM={pecas:'Peças',uso_consumo:'Uso e consumo',revenda:'Revenda',obra:'Construção em andamento',limpeza:'Material de limpeza',ferramenta:'Ferramenta',outros:'Outros'};
 let CATS=Object.entries(CAT_ITEM).map(([chave,nome])=>({chave,nome,ativo:true,itens:0}));
@@ -134,7 +134,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   if(!painel.manutencoes.length){const r=el('tr'),d=el('td','Nenhuma manutenção registrada.');d.colSpan=10;r.append(d);tb.append(r);}
   const vazio=el('tr'),vd=el('td','Nenhuma manutenção encontrada.');vd.colSpan=10;vazio.append(vd);vazio.hidden=true;const linhas=[];
   const filtrar=()=>{const q=norm(pesq.value).replace(/[\s#-]/g,''),qs=norm(pesq.value).trim();let n=0;for(const {r,m,txt} of linhas){const okS=!stF.value||(stF.value==='abertas'?['aberta','aguardando_pecas'].includes(m.status):m.status===stF.value);const okQ=!qs||txt.includes(qs)||txt.replace(/[\s#-]/g,'').includes(q);r.hidden=!(okS&&okQ);if(!r.hidden)n++;}vazio.hidden=n>0||!linhas.length;contagem.textContent=linhas.length?n+' de '+linhas.length:'';};
-  pesq.oninput=filtrar;stF.onchange=filtrar;
+  pesq.oninput=filtrar;stF.onchange=filtrar;if(params.get('busca')){pesq.value=params.get('busca');queueMicrotask(filtrar);}
   for(const m of painel.manutencoes){const r=el('tr'),acoes=el('td',null,'table-actions'),vs=painel.vistorias?.[m.id]||{},emAberto=['aberta','aguardando_pecas'].includes(m.status);
    r.append(el('td','#'+m.numero),el('td',m.placa+(m.veiculo?' · '+m.veiculo:'')),el('td',m.responsavel_nome||(m.cliente_externo?m.cliente_externo+' (cliente)':'Empresa')),el('td',NATUREZA[m.tipo]||'Corretiva'),el('td',m.motivo),el('td',quando(m.entrada_em)),el('td',(STATUS[m.status]||m.status)+(m.fotos_pendentes?` · ${m.fotos_pendentes} foto(s) pendente(s)`:'')+(painel.vistorias&&emAberto?(!vs.entrada?' · falta relatório de entrada':!vs.saida?' · falta relatório de saída':''):'')),(()=>{const td=el('td');td.append(badge(m.orcamento_status||'em_elaboracao'));if(m.cobrada_em)td.append(el('small',' · cobrado'));return td;})(),el('td',brl(Number(m.custo_pecas)+Number(m.valor_servicos||0))));
    const ver=btn('Orçamento');ver.onclick=()=>orcamento(m);acoes.append(ver);
@@ -167,21 +167,28 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
  }
  async function formulario(pre){
   dialog.replaceChildren();const form=el('form',null,'client-form'),head=el('div',null,'dialog-header'),box=el('div',null,'dialog-body'),foot=el('div',null,'dialog-footer');head.append(el('h2','Nova manutenção'));
-  let veiculos=[];try{veiculos=await rpc('oficina_veiculos',{p_empresa:company.id});}catch(e){alert(e.message);return;}
+  let veiculos=[],clientesV=[];try{veiculos=await rpc('oficina_veiculos',{p_empresa:company.id});}catch(e){alert(e.message);return;}
+  try{clientesV=await rpc('oficina_veiculos_clientes_listar',{p_empresa:company.id})||[];}catch{clientesV=[];}
   const g=el('div',null,'form-grid'),placa=campo(g,'Placa do veículo',input()),lista=el('datalist');lista.id='oficina-placas';placa.setAttribute('list',lista.id);placa.required=true;
   for(const v of veiculos){const o=el('option');o.value=v.placa;o.label=v.veiculo+' · '+v.empresa;lista.append(o);}
+  for(const v of clientesV){const o=el('option');o.value=v.placa;o.label=[v.marca,v.modelo,v.ano].filter(Boolean).join(' ')+' · cliente '+v.proprietario_nome;lista.append(o);}
   const info=el('p',null,'section-note'),forabox=el('div',null,'form-grid'),cliente=campo(forabox,'Cliente (veículo de fora)',input()),modelo=campo(forabox,'Veículo (modelo e ano)',input());forabox.hidden=true;
+  const salvarV=input('checkbox');salvarV.checked=true;const lsv=el('label');lsv.style.flexDirection='row';lsv.style.alignItems='center';lsv.append(salvarV,document.createTextNode(' Salvar este veículo em Veículos de clientes (na próxima vez já vem preenchido)'));forabox.append(lsv);
   const tipo=el('select');for(const [v,l] of [['corretiva','Corretiva (consertar defeito)'],['preventiva','Preventiva (revisão, troca programada)'],['avaria','Batida / avaria (100% do locatário)']]){const o=el('option',l);o.value=v;tipo.append(o);}campo(g,'Tipo de manutenção',tipo);
   const km=campo(g,'KM na entrada',input());km.inputMode='numeric';const motivo=el('textarea');motivo.required=true;motivo.placeholder='Por que o carro está em manutenção? Ex.: barulho na suspensão, revisão de 20.000 km';const lm=el('label');lm.append(el('span','Motivo'),motivo);
   const erro=el('p',null,'ofi-erro');box.append(g,lista,info,forabox,lm,erro);
-  let escolhido=null;const achar=()=>{const p=placa.value.toUpperCase().replace(/[^A-Z0-9]/g,'');escolhido=veiculos.find(v=>v.placa.replace(/[^A-Z0-9]/g,'')===p)||null;forabox.hidden=Boolean(escolhido)||!p;
-   info.textContent=escolhido?`${escolhido.veiculo} · ${escolhido.empresa}${escolhido.ultimo_km?' · último KM '+Number(escolhido.ultimo_km).toLocaleString('pt-BR'):''}`:p.length>=7?'Veículo de fora da frota: informe o cliente e o modelo.':'';if(escolhido&&!km.value&&escolhido.ultimo_km)km.placeholder=String(escolhido.ultimo_km);};
+  let escolhido=null,doCliente=null;const achar=()=>{const p=placa.value.toUpperCase().replace(/[^A-Z0-9]/g,'');escolhido=veiculos.find(v=>v.placa.replace(/[^A-Z0-9]/g,'')===p)||null;forabox.hidden=Boolean(escolhido)||!p;
+   doCliente=escolhido?null:clientesV.find(v=>v.placa===p)||null;lsv.hidden=Boolean(doCliente);
+   if(doCliente){cliente.value=doCliente.proprietario_nome;modelo.value=[doCliente.marca,doCliente.modelo,doCliente.ano].filter(Boolean).join(' ');}
+   info.textContent=escolhido?`${escolhido.veiculo} · ${escolhido.empresa}${escolhido.ultimo_km?' · último KM '+Number(escolhido.ultimo_km).toLocaleString('pt-BR'):''}`:doCliente?`Veículo de cliente cadastrado · ${doCliente.proprietario_nome}${doCliente.telefone?' · '+fmtTel(doCliente.telefone):''}${doCliente.visitas?' · já veio '+doCliente.visitas+' vez(es)':''}`:p.length>=7?'Veículo de fora da frota: informe o cliente e o modelo.':'';if(escolhido&&!km.value&&escolhido.ultimo_km)km.placeholder=String(escolhido.ultimo_km);};
   placa.oninput=achar;if(pre.placa){placa.value=pre.placa;achar();}
   const cancel=btn('Cancelar'),save=el('button','Abrir manutenção','btn btn-primary');save.type='submit';cancel.onclick=()=>dialog.close();foot.append(cancel,save);form.append(head,box,foot);dialog.append(form);
   const operacao=crypto.randomUUID();
   form.onsubmit=async e=>{e.preventDefault();erro.textContent='';if(!form.reportValidity())return;
    const dados={carro_id:escolhido?.carro_id||null,placa:placa.value,tipo:tipo.value,motivo:motivo.value,km:km.value.replace(/\D/g,'')||null,cliente_externo:escolhido?null:cliente.value,veiculo:escolhido?null:modelo.value};
-   save.disabled=true;try{const m=await rpc('oficina_manutencao_abrir',{p_empresa:company.id,p_operacao:operacao,p_dados:dados});dialog.close();await recarregar('Manutenção #'+m.numero+' aberta para '+m.placa+'.');}catch(err){erro.textContent=err.message;}finally{save.disabled=false;}};
+   save.disabled=true;try{const m=await rpc('oficina_manutencao_abrir',{p_empresa:company.id,p_operacao:operacao,p_dados:dados});let extra='';
+    if(!escolhido&&!doCliente&&salvarV.checked){try{await rpc('oficina_veiculo_cliente_salvar',{p_empresa:company.id,p_id:null,p_dados:{placa:placa.value,modelo:modelo.value,proprietario_nome:cliente.value}});extra=' Veículo salvo em Veículos de clientes.';}catch(e2){extra=' (Não foi possível salvar o veículo do cliente: '+e2.message+')';}}
+    dialog.close();await recarregar('Manutenção #'+m.numero+' aberta para '+m.placa+'.'+extra);}catch(err){erro.textContent=err.message;}finally{save.disabled=false;}};
   dialog.showModal();(pre.placa?motivo:placa).focus();
  }
  // ---------- Entrada ----------
@@ -410,6 +417,64 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
  }
 
  // ---------- Serviços ----------
+ // ---------- Veículos de clientes (fora da frota) ----------
+ async function abaClientes(){
+  const sec=el('section',null,'panel'),top=el('div',null,'ofi-linha'),novo=btn('Cadastrar veículo de cliente','btn btn-primary'),busca=input('search'),erro=el('p',null,'ofi-erro');
+  busca.placeholder='Buscar placa, cliente, modelo…';busca.setAttribute('aria-label','Buscar veículo de cliente');top.append(busca,novo);
+  sec.append(el('h2','Veículos de clientes'),el('p','Carros de fora da frota que vêm à oficina. Na Nova manutenção, a placa cadastrada já preenche o veículo e o cliente.','section-note'),top,erro);body.append(sec);
+  let lista=[];
+  const grade=tabelaPadrao({id:'oficina-veiculos-clientes',arquivo:'veiculos-de-clientes',vazio:'Nenhum veículo de cliente cadastrado ainda.',aoAbrir:v=>editarCliente(v),
+   colunas:[
+    {k:'placa',t:'Placa',valor:v=>v.placa},
+    {k:'veiculo',t:'Veículo',valor:v=>[v.marca,v.modelo].filter(Boolean).join(' ')},
+    {k:'ano',t:'Ano',valor:v=>v.ano||''},
+    {k:'cor',t:'Cor',valor:v=>v.cor||''},
+    {k:'cliente',t:'Cliente',valor:v=>v.proprietario_nome},
+    {k:'doc',t:'CPF / CNPJ',valor:v=>fmtDoc(v.proprietario_documento)},
+    {k:'tel',t:'Telefone',valor:v=>fmtTel(v.telefone)},
+    {k:'email',t:'E-mail',valor:v=>v.email||'',oculta:true},
+    {k:'visitas',t:'Vezes na oficina',num:true,valor:v=>String(v.visitas||0),ordem:v=>Number(v.visitas||0)},
+    {k:'ultima',t:'Última entrada',valor:v=>v.ultima_entrada?quando(v.ultima_entrada):'',ordem:v=>v.ultima_entrada||null},
+    {k:'aberta',t:'Na oficina agora',valor:v=>v.aberta?'Manutenção #'+v.aberta:'',classe:v=>v.aberta?'tp-laranja':''},
+    {k:'crlv',t:'CRLV',valor:v=>v.crlv_path?'Anexado':'—'},
+    {k:'renavam',t:'Renavam',valor:v=>v.renavam||'',oculta:true},
+    {k:'chassi',t:'Chassi',valor:v=>v.chassi||'',oculta:true},
+    {k:'obs',t:'Observações',valor:v=>v.observacoes||'',oculta:true}],
+   acoes:v=>{const a=[];const ed=btn('Editar');ed.onclick=()=>editarCliente(v);a.push(ed);
+    if(!v.aberta){const ab=btn('Abrir manutenção','btn btn-primary');ab.onclick=()=>formulario({placa:v.placa});a.push(ab);}
+    if(v.visitas){const h=el('a','Histórico','btn btn-quiet');h.href='oficina.html?secao=manutencoes&busca='+encodeURIComponent(v.placa);a.push(h);}
+    const cr=btn(v.crlv_path?'Ver CRLV':'Anexar CRLV');cr.onclick=()=>v.crlv_path?verCrlv(v):anexarCrlv(v);a.push(cr);
+    const arq=btn('Arquivar');arq.onclick=async()=>{if(!confirm(`Arquivar ${v.placa}? Ele sai da lista; o histórico continua guardado.`))return;try{await rpc('oficina_veiculo_cliente_arquivar',{p_empresa:company.id,p_id:v.id});await recarregar(v.placa+' arquivado.');}catch(e){erro.textContent=e.message;}};a.push(arq);
+    return a;}});
+  sec.append(grade.el);
+  const norm=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  const passa=v=>{const q=norm(busca.value).trim();return !q||norm([v.placa,v.marca,v.modelo,v.proprietario_nome,v.proprietario_documento,v.telefone].join(' ')).includes(q);};
+  const desenharC=()=>grade.definir(lista.filter(passa));busca.oninput=desenharC;novo.onclick=()=>editarCliente({});
+  try{lista=await rpc('oficina_veiculos_clientes_listar',{p_empresa:company.id})||[];}catch(e){erro.textContent=e.message;}
+  desenharC();
+ }
+ const fmtTel=t=>{const d=String(t||'').replace(/\D/g,'');return d.length===11?d.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3'):d.length===10?d.replace(/(\d{2})(\d{4})(\d{4})/,'($1) $2-$3'):d;};
+ const fmtDoc=t=>{const d=String(t||'');return /^\d{11}$/.test(d)?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):/^[A-Z0-9]{14}$/.test(d)?d.replace(/(.{2})(.{3})(.{3})(.{4})(.{2})/,'$1.$2.$3/$4-$5'):d;};
+ function editarCliente(v){
+  dialog.replaceChildren();const form=el('form',null,'client-form'),head=el('div',null,'dialog-header'),box=el('div',null,'dialog-body'),foot=el('div',null,'dialog-footer');head.append(el('h2',v.id?'Veículo de cliente · '+v.placa:'Cadastrar veículo de cliente'));
+  const g=el('div',null,'form-grid'),f=(l,val,opts={})=>{const i=opts.area?el('textarea'):input(opts.tipo||'text');i.value=val??'';if(opts.req)i.required=true;if(opts.max)i.maxLength=opts.max;campo(g,l,i);return i;};
+  const placa=f('Placa *',v.placa,{req:true,max:8}),marca=f('Marca',v.marca,{max:60}),modelo=f('Modelo',v.modelo,{max:80}),ano=f('Ano',v.ano,{max:9}),cor=f('Cor',v.cor,{max:30}),renavam=f('Renavam',v.renavam,{max:20}),chassi=f('Chassi',v.chassi,{max:20});
+  const dono=f('Cliente (dono do veículo) *',v.proprietario_nome,{req:true,max:160}),doc=f('CPF / CNPJ do cliente',fmtDoc(v.proprietario_documento),{max:18}),tel=f('Telefone',fmtTel(v.telefone),{max:16}),email=f('E-mail',v.email,{tipo:'email',max:160});
+  tel.inputMode='tel';const obs=el('textarea');obs.value=v.observacoes||'';obs.maxLength=2000;const lo=el('label');lo.append(el('span','Observações'),obs);
+  const erroF=el('p',null,'ofi-erro');box.append(g,lo,erroF);
+  const cancel=btn('Cancelar'),ok=el('button','Salvar','btn btn-primary');ok.type='submit';cancel.onclick=()=>dialog.close();foot.append(cancel,ok);form.append(head,box,foot);dialog.append(form);
+  form.onsubmit=async e=>{e.preventDefault();erroF.textContent='';if(!form.reportValidity())return;ok.disabled=true;
+   try{const salvo=await rpc('oficina_veiculo_cliente_salvar',{p_empresa:company.id,p_id:v.id||null,p_dados:{placa:placa.value,marca:marca.value,modelo:modelo.value,ano:ano.value,cor:cor.value,renavam:renavam.value,chassi:chassi.value,proprietario_nome:dono.value,proprietario_documento:doc.value,telefone:tel.value,email:email.value,observacoes:obs.value}});
+    dialog.close();await recarregar((v.id?'Veículo atualizado: ':'Veículo cadastrado: ')+salvo.placa+'.');}catch(err){erroF.textContent=err.message;}finally{ok.disabled=false;}};
+  dialog.showModal();(v.id?dono:placa).focus();
+ }
+ const BUCKET_CLI='oficina-veiculos-clientes',TIPOS_ARQ={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
+ function anexarCrlv(v){const i=input('file');i.accept=Object.keys(TIPOS_ARQ).join(',');i.onchange=async()=>{const arq=i.files[0];if(!arq)return;
+  if(!TIPOS_ARQ[arq.type])return alert('Use PDF ou foto (JPG, PNG).');if(arq.size>10*1024*1024)return alert('Arquivo maior que 10 MB.');
+  const caminho=`${company.id}/${v.id}/crlv-${crypto.randomUUID()}.${TIPOS_ARQ[arq.type]}`;
+  const up=await db.storage.from(BUCKET_CLI).upload(caminho,arq,{contentType:arq.type,upsert:false});if(up.error)return alert('Não foi possível enviar o CRLV: '+up.error.message);
+  try{await rpc('oficina_veiculo_cliente_crlv',{p_empresa:company.id,p_id:v.id,p_path:caminho});await recarregar('CRLV de '+v.placa+' anexado.');}catch(e){alert(e.message);}};i.click();}
+ async function verCrlv(v){const w=window.open('about:blank','_blank');try{const {data,error}=await db.storage.from(BUCKET_CLI).download(v.crlv_path);if(error)throw error;const u=URL.createObjectURL(data);if(w)w.location.href=u;else location.href=u;setTimeout(()=>URL.revokeObjectURL(u),120000);}catch(e){w?.close();alert('Não foi possível abrir o CRLV: '+e.message);}}
  function abaServicos(){
   const sec=el('section',null,'panel'),form=el('div',null,'ofi-linha'),desc=campo(form,'Serviço',input()),cat=el('select'),valor=campo(form,'Valor padrão (R$)',input()),salvar=btn('Cadastrar serviço','btn btn-primary'),erro=el('p',null,'ofi-erro');
   for(const [k,l] of Object.entries(CATEGORIAS)){const o=el('option',l);o.value=k;cat.append(o);}campo(form,'Categoria',cat);form.append(salvar);valor.inputMode='decimal';
@@ -696,6 +761,6 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    else if(e.value!==c.valor&&(e.tagName!=='SELECT'||[...e.options].some(op=>op.value===c.valor))){e.value=c.valor;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}}
   const voltar=()=>{t.sc.scrollTop=t.topo;};voltar();requestAnimationFrame(voltar);setTimeout(voltar,350);}
  async function recarregar(msg){const t=salvarTela();await carregar();body.replaceChildren();desenhar();restaurarTela(t);status.textContent=msg||'';}
- function desenhar(){({manutencoes:abaManutencoes,entrada:abaEntrada,notas:abaNotas,saida:abaSaida,fotos:abaFotos,estoque:abaEstoque,aprovacoes:abaAprovacoes,financeiro:abaFinanceiro,movimentos:abaMovimentos,servicos:abaServicos}[secao]||abaManutencoes)();}
+ function desenhar(){({manutencoes:abaManutencoes,entrada:abaEntrada,notas:abaNotas,saida:abaSaida,fotos:abaFotos,estoque:abaEstoque,clientes:abaClientes,aprovacoes:abaAprovacoes,financeiro:abaFinanceiro,movimentos:abaMovimentos,servicos:abaServicos}[secao]||abaManutencoes)();}
  desenhar();
 }

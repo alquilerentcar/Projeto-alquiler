@@ -47,7 +47,7 @@ for(const [doc,nome] of DOCS){const input=form.elements['arq_'+doc],info=input.p
 function conferir(d){const f=form.elements;form.querySelectorAll('.cp-invalido').forEach(x=>x.classList.remove('cp-invalido'));
  const falha=(campo,msg)=>{f[campo]?.classList.add('cp-invalido');f[campo]?.focus();return msg;};
  if(d.nome_completo.split(' ').length<2)return falha('nome_completo','Informe o nome completo.');
- if(!validCpf(d.cpf))return falha('cpf','Confira o CPF.');
+ if(d.cpf.length!==11)return falha('cpf','O CPF tem 11 números.');
  if(!validPhone(d.contato_1_numero))return falha('contato_1_numero','Confira o telefone com DDD.');
  if(d.email&&!validEmail(d.email))return falha('email','Confira o e-mail.');
  for(const n of ['contato_2_numero','contato_3_numero'])if(d[n]&&!validPhone(d[n]))return falha(n,'Confira o telefone do contato de referência.');

@@ -204,7 +204,6 @@ function getPayload() {
 
 function validate(payload) {
   if (!payload.nome_completo) return "Informe o nome do cliente ou razão social.";
-  if(payload.cpf&&!validCpf(payload.cpf)&&payload.cpf!==digits(state.editing?.cpf))return "CPF inválido. Confira os dígitos no documento.";
   if(payload.cnpj&&!validCnpj(payload.cnpj)&&payload.cnpj!==normalizeCnpj(state.editing?.cnpj))return "CNPJ inválido. Confira os caracteres e dígitos verificadores.";
   if(payload.email&&!validEmail(payload.email)&&payload.email!==state.editing?.email)return "Confira o formato do e-mail.";
   if (payload.cep && payload.cep.length !== 8) return "O CEP precisa ter 8 dígitos.";

@@ -459,6 +459,31 @@ assert.equal((await one('select count(*)::int n from oficina_categorias where em
 await assert.rejects(()=>db.query('select oficina_categorias_listar($1)',[fora]),/Sem acesso/);
 await db.exec('set role authenticated');await assert.rejects(()=>db.query('select * from oficina_categorias'),/permission denied/);await db.exec('reset role');
 
+// Veículos de clientes de fora: cadastro com dono, placa da frota recusada, repetida recusada, histórico pela placa, CRLV na pasta certa, arquivar sem apagar.
+await db.exec('alter table storage.buckets add column if not exists file_size_limit bigint,add column if not exists allowed_mime_types text[];');
+await db.exec(fs.readFileSync(root+'/sql/oficina_veiculos_clientes.sql','utf8'));
+await db.exec(fs.readFileSync(root+'/sql/oficina_veiculos_clientes.sql','utf8')); // rodar de novo não quebra
+const vc=(await one('select oficina_veiculo_cliente_salvar($1,null,$2) v',[tempo,{placa:'pxy-1a23',marca:'fiat',modelo:'uno',ano:'2015',proprietario_nome:'carlos cliente',proprietario_documento:'529.982.247-25',telefone:'(92) 98888-7777'}])).v;
+assert.equal(vc.placa,'PXY1A23');assert.equal(vc.proprietario_nome,'CARLOS CLIENTE');assert.equal(vc.proprietario_documento,'52998224725');assert.equal(vc.telefone,'92988887777');
+await assert.rejects(()=>db.query('select oficina_veiculo_cliente_salvar($1,null,$2)',[tempo,{placa:'PXY1A23',proprietario_nome:'OUTRO'}]),/já está cadastrado/);
+const placaFrota=(await one('select placa from carros where id=$1',[carroAlq])).placa;
+await assert.rejects(()=>db.query('select oficina_veiculo_cliente_salvar($1,null,$2)',[tempo,{placa:placaFrota,proprietario_nome:'X Y'}]),/carro da frota/);
+await assert.rejects(()=>db.query('select oficina_veiculo_cliente_salvar($1,null,$2)',[tempo,{placa:'ABC',proprietario_nome:'X Y'}]),/placa/);
+await assert.rejects(()=>db.query('select oficina_veiculo_cliente_salvar($1,null,$2)',[fora,{placa:'QWE1R23',proprietario_nome:'X Y'}]),/Sem acesso/);
+// A manutenção de fora (aberta como sempre: placa + cliente + modelo) entra no histórico do veículo.
+await one("select oficina_manutencao_abrir($1,$2,$3) p",[tempo,id(9101),JSON.stringify({placa:'PXY1A23',cliente_externo:'CARLOS CLIENTE',veiculo:'FIAT UNO 2015',tipo:'corretiva',motivo:'Troca de pastilhas'})]);
+let lvc=(await one('select oficina_veiculos_clientes_listar($1) l',[tempo])).l;const v1=lvc.find(x=>x.placa==='PXY1A23');assert.equal(v1.visitas,1);assert.ok(v1.ultima_entrada);assert.ok(v1.aberta,'manutenção aberta aparece');
+// CRLV: só na pasta da empresa e do veículo.
+await assert.rejects(()=>db.query('select oficina_veiculo_cliente_crlv($1,$2,$3)',[tempo,vc.id,alquiler+'/'+vc.id+'/crlv.pdf']),/Confira o arquivo/);
+await db.query('select oficina_veiculo_cliente_crlv($1,$2,$3)',[tempo,vc.id,tempo+'/'+vc.id+'/crlv.pdf']);
+assert.equal((await one('select crlv_path from oficina_veiculos_clientes where id=$1',[vc.id])).crlv_path,tempo+'/'+vc.id+'/crlv.pdf');
+assert.equal((await one('select oficina_arquivo_cliente($1) p',[tempo+'/'+vc.id+'/crlv.pdf'])).p,true);assert.equal((await one('select oficina_arquivo_cliente($1) p',[fora+'/x/crlv.pdf'])).p,false);
+// Atualizar e arquivar: some da lista, registro continua; a placa pode ser cadastrada de novo depois.
+assert.equal((await one('select oficina_veiculo_cliente_salvar($1,$2,$3) v',[tempo,vc.id,{placa:'PXY1A23',proprietario_nome:'Carlos Cliente',cor:'prata'}])).v.cor,'PRATA');
+await db.query('select oficina_veiculo_cliente_arquivar($1,$2)',[tempo,vc.id]);assert.equal((await one('select oficina_veiculos_clientes_listar($1) l',[tempo])).l.length,0);
+assert.equal((await one('select count(*)::int n from oficina_veiculos_clientes')).n,1,'arquivar não apaga');
+await one('select oficina_veiculo_cliente_salvar($1,null,$2) v',[tempo,{placa:'PXY1A23',proprietario_nome:'NOVO DONO'}]);
+
 // Sem login, nada.
 await db.exec("set test.uid='';");await assert.rejects(()=>db.query('select oficina_painel($1)',[tempo]),/Sem acesso/);
 await db.close();console.log('PASS SQL: Oficina com peças por código de barras, entradas com custo médio, saídas por carro corretiva/preventiva sem estoque negativo, manutenções ligadas à Frota, responsável, rateio, serviços, nota fiscal, fotos da peça, aprovação do analista, cobrança parcelada, responsável com substituição, módulo separado, trava de saída da manutenção, financeiro, código de barras gerado, cadastro completo com lote, saídas sem carro, registro imutável, funcionário pelo CPF, fluxo do estoque (caixa, venda, devolução e resumo) compra com marca, preço e fornecedor, entrada automática na oficina quando o carro entra em manutenção e ordem de serviço com relatórios de entrada e saída.');

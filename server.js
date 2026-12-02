@@ -248,10 +248,43 @@ async function handler(request,response) {
       return json(response,200,{gerados:Number(body)||0,crlv_enviados:crlvEnviados});}
     catch{return json(response,500,{error:'Falha ao gerar avisos.'});}
   }
+  // WhatsApp (Meta): a Meta chama sem login. GET liga o webhook; POST traz mensagens e status, conferidos pela assinatura.
+  if(route==='/api/whatsapp/webhook'){
+    const wa=require('./whatsapp.cjs');
+    if(request.method==='GET'){const ch=wa.verificar(new URL(request.url,'http://localhost').searchParams);if(ch===null)return json(response,403,{error:'Não autorizado.'});response.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});return response.end(ch);}
+    if(request.method!=='POST')return json(response,405,{error:'Método não permitido.'});
+    try{const chunks=[];let size=0;for await(const c of request){size+=c.length;if(size>1024*1024)return json(response,413,{error:'Grande demais.'});chunks.push(c);}
+      const corpo=Buffer.concat(chunks);
+      if(!wa.assinaturaValida(corpo,request.headers['x-hub-signature-256']))return json(response,401,{error:'Assinatura inválida.'});
+      let payload;try{payload=JSON.parse(corpo.toString('utf8'));}catch{return json(response,400,{error:'Dados inválidos.'});}
+      return json(response,200,await wa.receber(payload,{supabaseUrl,serviceKey:process.env.SUPABASE_SERVICE_ROLE_KEY}));}
+    catch(error){console.error('whatsapp webhook',error.message);return json(response,500,{error:'Falha ao registrar.'});}
+  }
   if(route.startsWith('/api/')) {
     try { await requireModule(request, 'locacao');
       if(route==='/api/assistente/configurar') {const allowed=await rpcUser(request,'acesso_desenvolvedor',{});if(!allowed)throw Object.assign(new Error('Somente o desenvolvedor pode configurar a integração.'),{status:403});}
     } catch(error){return json(response,error.status||503,{error:error.message,...(error.retryAfterSeconds?{retryAfterSeconds:error.retryAfterSeconds}:{})});}
+  }
+  if(route==='/api/whatsapp/status'&&request.method==='GET')return json(response,200,{ativo:require('./whatsapp.cjs').configurado()});
+  // Envio pelo sistema: texto, ou arquivo do armazenamento (lido com a sessão de quem envia, então só vai o que ela pode ver).
+  if(route==='/api/whatsapp/enviar'){
+    if(request.method!=='POST')return json(response,405,{error:'Método não permitido.'});
+    const wa=require('./whatsapp.cjs'),empresa=request.headers['x-empresa-id'];let body=null,phoneNumberId=null;
+    try{body=await readJson(request,16384);
+      phoneNumberId=await rpcUser(request,'whatsapp_numero_envio',{p_empresa:empresa,p_numero:body?.numero_id});
+      let arquivo=null;
+      if(body?.arquivo){const {bucket,caminho}=body.arquivo;
+        if(!/^[a-z0-9-]{3,63}$/.test(String(bucket||''))||!caminho||/\.\./.test(caminho))throw Object.assign(new Error('Arquivo inválido.'),{status:400});
+        const r=await fetch(supabaseUrl+'/storage/v1/object/authenticated/'+bucket+'/'+String(caminho).split('/').map(encodeURIComponent).join('/'),{headers:{apikey:supabaseKey,Authorization:request.headers.authorization},signal:AbortSignal.timeout(20000)});
+        if(!r.ok)throw Object.assign(new Error('Não foi possível ler o arquivo para enviar.'),{status:r.status===404||r.status===400?404:502});
+        const ext=String(caminho).split('.').pop().toLowerCase(),tipo=Object.keys(wa.TIPOS_DOC).find(t=>wa.TIPOS_DOC[t]===ext)||(ext==='jpeg'?'image/jpeg':r.headers.get('content-type'));
+        arquivo={buffer:Buffer.from(await r.arrayBuffer()),tipo,nome:String(body.arquivo.nome||('documento.'+ext)).replace(/[\\/:*?"<>|]+/g,'').slice(0,180)};}
+      const res=await wa.enviar({phoneNumberId,para:body?.para,texto:body?.texto,arquivo});
+      await rpcUser(request,'whatsapp_registrar_envio',{p_empresa:empresa,p_numero:body.numero_id,p_contato:String(body.para).replace(/\D/g,''),p_tipo:res.tipo,p_texto:body.texto||null,p_arquivo_nome:arquivo?.nome||null,p_wamid:res.wamid,p_erro:null}).catch(()=>{});
+      return json(response,200,{ok:true,wamid:res.wamid});}
+    catch(error){
+      if(error.meta&&phoneNumberId)await rpcUser(request,'whatsapp_registrar_envio',{p_empresa:empresa,p_numero:body.numero_id,p_contato:String(body.para||'').replace(/\D/g,'')||'0',p_tipo:body.arquivo?'document':'text',p_texto:body.texto||null,p_arquivo_nome:body.arquivo?.nome||null,p_wamid:null,p_erro:error.message}).catch(()=>{});
+      return json(response,error.status||500,{error:error.status?error.message:'Não foi possível enviar pelo WhatsApp.'});}
   }
   if(route==='/api/locacoes/rascunho/excluir'){
    if(request.method!=='POST')return json(response,405,{error:'Método não permitido.'});

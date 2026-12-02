@@ -34,14 +34,28 @@ form.elements.cep.addEventListener('blur',async e=>{const cep=onlyDigits(e.targe
  try{const r=await fetch('https://viacep.com.br/ws/'+cep+'/json/',{signal:AbortSignal.timeout(6000)});const j=await r.json();if(j.erro)return;
   const f=form.elements,set=(n,v)=>{if(v&&!f[n].value)f[n].value=v;};set('endereco',j.logradouro);set('bairro',j.bairro);set('cidade',j.localidade);set('uf',j.uf);if(j.logradouro)f.numero.focus();}catch{}});
 
+// Tipo do arquivo: no celular o PDF costuma vir sem tipo (ou como "octet-stream"); confere pelo conteúdo e pelo nome.
+async function tipoDoArquivo(f){
+ if(TIPOS[f.type])return f.type;
+ let b=new Uint8Array(0);try{b=new Uint8Array(await f.slice(0,12).arrayBuffer());}catch{}
+ const ini=(...x)=>x.every((v,i)=>b[i]===v);
+ if(ini(0x25,0x50,0x44,0x46))return 'application/pdf';
+ if(ini(0xFF,0xD8,0xFF))return 'image/jpeg';
+ if(ini(0x89,0x50,0x4E,0x47))return 'image/png';
+ if(ini(0x52,0x49,0x46,0x46)&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50)return 'image/webp';
+ const ext=String(f.name||'').toLowerCase().split('.').pop();
+ return {pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[ext]||null;}
+
 // Arquivos: sobem assim que a pessoa escolhe (para o envio final ficar rápido).
 for(const [doc,nome] of DOCS){const input=form.elements['arq_'+doc],info=input.parentElement.querySelector('small');
  input.addEventListener('change',async()=>{const f=input.files[0];delete enviados[doc];info.className='';info.textContent='';if(!f)return;
-  if(!TIPOS[f.type]){info.className='erro';info.textContent='Use foto (JPG, PNG) ou PDF.';input.value='';return;}
-  if(f.size>10*1024*1024){info.className='erro';info.textContent='Arquivo maior que 10 MB.';input.value='';return;}
-  info.textContent='Enviando…';const caminho=`${convite.id}/${doc}/${crypto.randomUUID()}.${TIPOS[f.type]}`;
-  const {error}=await db.storage.from('cadastro-convites').upload(caminho,f,{contentType:f.type,upsert:false});
-  if(error){info.className='erro';info.textContent='Não foi possível enviar a '+nome+'. Tente de novo.';input.value='';return;}
+  const tipo=await tipoDoArquivo(f);
+  if(!tipo){info.className='erro';info.textContent=/heic|heif/i.test(f.type+f.name)?'Foto do iPhone (HEIC) não é aceita. Tire um print da foto ou envie em PDF.':'Use foto (JPG, PNG) ou PDF.';input.value='';return;}
+  if(f.size>10*1024*1024){info.className='erro';info.textContent='Arquivo maior que 10 MB. Envie uma foto da CNH ou um PDF menor.';input.value='';return;}
+  info.textContent='Enviando…';const caminho=`${convite.id}/${doc}/${crypto.randomUUID()}.${TIPOS[tipo]}`;
+  const corpo=f.type===tipo?f:new Blob([f],{type:tipo});
+  const {error}=await db.storage.from('cadastro-convites').upload(caminho,corpo,{contentType:tipo,upsert:false});
+  if(error){info.className='erro';info.textContent='Não foi possível enviar a '+nome+'. Tente de novo.'+(error.message?' ('+error.message+')':'');input.value='';return;}
   enviados[doc]=caminho;info.textContent='✓ '+nome.charAt(0).toUpperCase()+nome.slice(1)+' recebida';});}
 
 function conferir(d){const f=form.elements;form.querySelectorAll('.cp-invalido').forEach(x=>x.classList.remove('cp-invalido'));

@@ -40,10 +40,14 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
   await f('numero').fill('120');await f('email').fill('Joao@Exemplo.com');
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
   await f('arq_cnh').setInputFiles({name:'cnh.png',mimeType:'image/png',buffer:png});await page.getByText('✓ CNH recebida').waitFor();
+  // PDF vindo do celular sem tipo (vazio): reconhece pelo conteúdo e sobe como PDF.
+  await f('arq_comprovante').setInputFiles({name:'comprovante',mimeType:'',buffer:Buffer.from('%PDF-1.4 teste')});await page.getByText('✓ Comprovante de residência recebida').waitFor();
+  await f('arq_rg').setInputFiles({name:'rg.txt',mimeType:'text/plain',buffer:Buffer.from('oi')});await page.getByText('Use foto (JPG, PNG) ou PDF.').waitFor();
   await page.locator('button[type=submit]').click();await page.getByText('Cadastro enviado!').waitFor();
   const ch=await page.evaluate(()=>window.chamadas);const up=ch.find(c=>c.n==='upload'),env=ch.find(c=>c.n==='cadastro_publico_enviar');
   assert.equal(up.b,'cadastro-convites');assert.match(up.p,new RegExp('^'+ID+'/cnh/[0-9a-f-]{36}\\.png$'));
-  assert.equal(env.a.p_token,TOKEN);assert.deepEqual(env.a.p_arquivos,{cnh:up.p});
+  assert.equal(env.a.p_token,TOKEN);const upPdf=ch.find(c=>c.n==='upload'&&c.p.includes('/comprovante/'));assert.equal(upPdf.tipo,'application/pdf');assert.match(upPdf.p,/\.pdf$/);
+  assert.deepEqual(env.a.p_arquivos,{cnh:up.p,comprovante:upPdf.p});
   assert.equal(env.a.p_dados.nome_completo,'JOÃO VICTOR CUNHA');assert.equal(env.a.p_dados.cpf,'52998224725');assert.equal(env.a.p_dados.email,'joao@exemplo.com');assert.equal(env.a.p_dados.cidade,'Manaus');
   await page.screenshot({path:path.join(qa,'cadastro-publico-enviado.png')});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'sem rolagem lateral no celular');assert.deepEqual(page.erros,[]);

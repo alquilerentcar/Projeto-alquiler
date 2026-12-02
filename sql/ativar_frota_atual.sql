@@ -131,7 +131,7 @@ $$;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('substituicoes-frota','substituicoes-frota',false,52428800,array['application/pdf','image/jpeg']) on conflict(id) do nothing;
 drop policy if exists substituicao_storage_limite on storage.objects;
-create policy substituicao_storage_limite on storage.objects as restrictive for all to public
+create policy substituicao_storage_limite on storage.objects as restrictive for all to authenticated
 using(bucket_id<>'substituicoes-frota' or public.substituicao_arquivo(name,false))
 with check(bucket_id<>'substituicoes-frota' or public.substituicao_arquivo(name,true));
 drop policy if exists substituicao_storage_leitura on storage.objects;

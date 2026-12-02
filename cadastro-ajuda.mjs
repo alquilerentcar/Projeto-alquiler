@@ -50,8 +50,8 @@ function ligarCnpj(form,inp){if(inp.dataset.ajuda)return;inp.dataset.ajuda='1';l
  inp.addEventListener('blur',rodar);inp.addEventListener('input',()=>{if(normalizeCnpj(inp.value).length===14)rodar();else{dica(inp,'');inp.setCustomValidity('');}});}
 
 function ligarCpf(inp){if(inp.dataset.ajuda)return;inp.dataset.ajuda='1';
- // CPF: só formata (a conferência dos dígitos foi tirada a pedido; não bloqueia o cadastro).
- const rodar=()=>{const d=onlyDigits(inp.value);inp.setCustomValidity('');dica(inp,'');if(d.length===11)inp.value=formatCpf(d);};
+ // CPF: formata e só alerta quando os dígitos não batem (não bloqueia o cadastro).
+ const rodar=()=>{const d=onlyDigits(inp.value);inp.setCustomValidity('');dica(inp,'');if(d.length===11){inp.value=formatCpf(d);if(!validCpf(d))dica(inp,'CPF inválido: confira os números. Se estiver certo, pode salvar assim mesmo.','erro');}};
  inp.addEventListener('blur',rodar);inp.addEventListener('input',()=>{if(onlyDigits(inp.value).length===11)rodar();else{dica(inp,'');inp.setCustomValidity('');}});}
 
 function ligarTelefone(inp,celular){if(inp.dataset.ajuda)return;inp.dataset.ajuda='1';

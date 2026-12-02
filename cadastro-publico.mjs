@@ -27,7 +27,9 @@ async function abrir(){
 }
 
 // Formatação e endereço pelo CEP.
-form.elements.cpf.addEventListener('blur',e=>{e.target.value=formatCpf(e.target.value);});
+// CPF: só alerta quando os dígitos não batem; o envio continua liberado.
+const avisoCpf=document.createElement('small');avisoCpf.className='cp-alerta-cpf';avisoCpf.setAttribute('role','status');avisoCpf.style.cssText='display:block;color:#b42318;font-weight:600;margin-top:4px';form.elements.cpf.after(avisoCpf);
+form.elements.cpf.addEventListener('blur',e=>{e.target.value=formatCpf(e.target.value);const d=onlyDigits(e.target.value);avisoCpf.textContent=d.length===11&&!validCpf(d)?'CPF inválido: confira os números. Se estiver certo, pode enviar assim mesmo.':'';});
 for(const n of ['contato_1_numero','contato_2_numero','contato_3_numero'])form.elements[n].addEventListener('blur',e=>{if(e.target.value)e.target.value=formatPhone(e.target.value);});
 form.elements.uf.addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'');});
 form.elements.cep.addEventListener('blur',async e=>{const cep=onlyDigits(e.target.value);if(cep.length!==8)return;e.target.value=cep.replace(/(\d{5})(\d{3})/,'$1-$2');

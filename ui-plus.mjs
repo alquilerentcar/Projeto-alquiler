@@ -45,7 +45,7 @@ const tratarTabela=t=>{if(melhorar)melhorar(t);rotular(t);};
 function varrer(raiz){if(raiz.nodeType!==1)return;if(raiz.matches?.('select'))colorir(raiz);raiz.querySelectorAll?.('select').forEach(colorir);if(raiz.matches?.('table'))tratarTabela(raiz);raiz.querySelectorAll?.('table').forEach(tratarTabela);const t=raiz.closest?.('table');if(t)tratarTabela(t);}
 
 export function iniciar(){
- import('./cadastro-ajuda.mjs?v=20261201').then(x=>x.iniciarCadastros()).catch(()=>{});
+ import('./cadastro-ajuda.mjs?v=20261202-cpf').then(x=>x.iniciarCadastros()).catch(()=>{});
  // Contador de avisos automáticos no menu (Notificações).
  const contar=async()=>{const c=window.alquilerContext;if(!c?.company?.id||!c.modules?.includes('locacao'))return;try{const [{getAuthenticatedClient},{contarAvisos}]=await Promise.all([import('/auth-guard.js'),import('/avisos.mjs?v=20261128')]);contarAvisos(await getAuthenticatedClient(),c.company.id);}catch{}};
  window.addEventListener('app-context-ready',contar);if(window.alquilerContext)contar();

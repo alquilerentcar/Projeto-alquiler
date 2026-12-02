@@ -1,6 +1,6 @@
 import {protectDialog} from './dialogo-protegido.mjs';
 import {formatCpf,formatCnpj,normalizeCnpj,upperName,validCpf,validCnpj,normalizePhone,validPhone,validEmail,formatPhone} from './cadastro-core.mjs';
-import {bindClientFields} from './cadastro-fields.mjs';
+import {bindClientFields} from './cadastro-fields.mjs?v=20261202-cpf';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';

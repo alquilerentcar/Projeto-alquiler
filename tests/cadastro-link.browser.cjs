@@ -2,10 +2,13 @@
 // Supabase simulado: nada sai deste computador.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');const root=path.resolve(__dirname,'..');const {chromium}=require('playwright');
 const qa=path.join(root,'tmp','qa');fs.mkdirSync(qa,{recursive:true});
-const TOKEN='a'.repeat(64),ID='11111111-1111-4111-8111-111111111111';
+const TOKEN='a'.repeat(64),FIXO='0123456789abcdef0123',FIXO2='fedcba98765432100000',ID='11111111-1111-4111-8111-111111111111';
 const supaMock=`export function createClient(){const w=window;w.chamadas=w.chamadas||[];return {
  rpc:async(n,a)=>{w.chamadas.push({n,a});
   if(n==='cadastro_publico_abrir')return {data:a.p_token==='${TOKEN}'?{situacao:'aberto',id:'${ID}',empresa:'ALQUILER RENT A CAR',nome:'JOÃO VICTOR'}:{situacao:'invalido'},error:null};
+  if(n==='cadastro_link_abrir')return {data:a.p_codigo==='${FIXO}'?{situacao:'aberto',token:'${TOKEN}',id:'${ID}',empresa:'ALQUILER RENT A CAR'}:{situacao:'invalido'},error:null};
+  if(n==='cadastro_link_fixo')return {data:{id:'l1',codigo:'${FIXO}',cadastros:3},error:null};
+  if(n==='cadastro_link_trocar')return {data:{id:'l2',codigo:'${FIXO2}',cadastros:0},error:null};
   if(n==='cadastro_publico_enviar')return {data:{enviado:true},error:null};
   if(n==='cadastro_convite_criar')return {data:{id:'c9',token:'${TOKEN}',expira_em:'2026-12-07T12:00:00Z'},error:null};
   if(n==='cadastro_convites_listar')return {data:[{id:'c1',nome:'MARIA DE SOUZA',telefone:'92993334444',status:'preenchido',preenchido_em:'2026-11-30T15:00:00Z',dados:{nome_completo:'MARIA DE SOUZA'},arquivos:{cnh:'c1/cnh/x.jpg'}},
@@ -28,6 +31,12 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
   // ===== Página pública =====
   let page=await nova();await page.goto('https://qa.test/cadastro#c=curto');await page.getByText('Link incompleto').waitFor();
   page=await nova();await page.goto('https://qa.test/cadastro#c='+'b'.repeat(64));await page.getByText('Link inválido').waitFor();
+  // Link fixo: abre um cadastro próprio; recarregar não cria outro.
+  page=await nova();await page.goto('https://qa.test/cadastro?l='+FIXO);await page.locator('#cp-form:not([hidden])').waitFor();
+  assert.equal(await page.locator('#cp-empresa').innerText(),'ALQUILER RENT A CAR');
+  await page.reload();await page.locator('#cp-form:not([hidden])').waitFor();
+  const abriu=await page.evaluate(()=>window.chamadas.map(c=>c.n));assert.deepEqual(abriu,['cadastro_publico_abrir','cadastro_publico_abrir'],'recarregar usa o mesmo cadastro');
+  page=await nova();await page.goto('https://qa.test/cadastro?l='+'9'.repeat(20));await page.getByText('Link inválido').waitFor();
   page=await nova();await page.goto('https://qa.test/cadastro#c='+TOKEN);await page.locator('#cp-form:not([hidden])').waitFor();
   assert.equal(await page.locator('#cp-empresa').innerText(),'ALQUILER RENT A CAR');assert.equal(await page.locator('[name=nome_completo]').inputValue(),'JOÃO VICTOR','nome sugerido pela locadora');
   await page.screenshot({path:path.join(qa,'cadastro-publico.png'),fullPage:true});
@@ -56,7 +65,12 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
   page=await nova({width:1280,height:900});await page.goto('https://qa.test/empresa-teste');await page.getByText('Cadastros pelo link').waitFor();
   assert.match(await page.locator('#host').innerText(),/1 cadastro\(s\) aguardando conferência/);assert.match(await page.locator('#host').innerText(),/MARIA DE SOUZA[\s\S]*\(92\) 99333-4444/);
   await page.locator('#host button',{hasText:'Conferir e aprovar'}).click();assert.deepEqual(await page.evaluate(()=>window.aprovados),['c1']);
-  await page.locator('#cadastro-link-button').click();await page.getByLabel('Nome do locatário').fill('Pedro Alves');await page.getByLabel('WhatsApp do locatário').fill('92 99888-7777');
+  await page.locator('#cadastro-link-button').click();
+  // Link fixo no topo do diálogo, com copiar e trocar.
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Link fixo de cadastro"]')?.value.includes('?l='));
+  assert.equal(await page.getByLabel('Link fixo de cadastro').inputValue(),'https://qa.test/cadastro?l='+FIXO);assert.match(await page.locator('.cadastro-link-fixo').innerText(),/3 cadastro\(s\)/);
+  page.once('dialog',d=>d.accept());await page.locator('dialog button',{hasText:'Trocar link'}).click();
+  await page.waitForFunction(f=>document.querySelector('[aria-label="Link fixo de cadastro"]').value.endsWith(f),FIXO2);await page.getByLabel('Nome do locatário').fill('Pedro Alves');await page.getByLabel('WhatsApp do locatário').fill('92 99888-7777');
   await page.locator('dialog button',{hasText:'Gerar link'}).click();await page.getByText('Link criado').waitFor();
   assert.equal(await page.getByLabel('Link de cadastro').inputValue(),'https://qa.test/cadastro#c='+TOKEN);
   const wa=await page.locator('dialog a',{hasText:'Enviar no WhatsApp'}).getAttribute('href');assert.match(wa,/^https:\/\/wa\.me\/5592998887777\?text=/);assert.match(decodeURIComponent(wa),/ALQUILER RENT A CAR[\s\S]*vale 7 dias/);

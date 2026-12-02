@@ -4,7 +4,7 @@ import {bindClientFields} from './cadastro-fields.mjs?v=20261202-cpf';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
-import {montarConvites} from './cadastro-convites.mjs?v=20261130';
+import {montarConvites} from './cadastro-convites.mjs?v=20261202-fixo';
 
 const SUPABASE_URL = "https://xtelzwclrzzlsqjecscl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3";

@@ -249,7 +249,7 @@ async function handler(request,response) {
     catch{return json(response,500,{error:'Falha ao gerar avisos.'});}
   }
   // WhatsApp (Meta): a Meta chama sem login. GET liga o webhook; POST traz mensagens e status, conferidos pela assinatura.
-  if(route==='/api/whatsapp/webhook'){
+  if(route==='/api/whatsapp-webhook'||route==='/api/whatsapp/webhook'){
     const wa=require('./whatsapp.cjs');
     if(request.method==='GET'){const ch=wa.verificar(new URL(request.url,'http://localhost').searchParams);if(ch===null)return json(response,403,{error:'Não autorizado.'});response.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});return response.end(ch);}
     if(request.method!=='POST')return json(response,405,{error:'Método não permitido.'});
@@ -265,9 +265,9 @@ async function handler(request,response) {
       if(route==='/api/assistente/configurar') {const allowed=await rpcUser(request,'acesso_desenvolvedor',{});if(!allowed)throw Object.assign(new Error('Somente o desenvolvedor pode configurar a integração.'),{status:403});}
     } catch(error){return json(response,error.status||503,{error:error.message,...(error.retryAfterSeconds?{retryAfterSeconds:error.retryAfterSeconds}:{})});}
   }
-  if(route==='/api/whatsapp/status'&&request.method==='GET')return json(response,200,{ativo:require('./whatsapp.cjs').configurado()});
+  if((route==='/api/whatsapp-status'||route==='/api/whatsapp/status')&&request.method==='GET')return json(response,200,{ativo:require('./whatsapp.cjs').configurado()});
   // Envio pelo sistema: texto, ou arquivo do armazenamento (lido com a sessão de quem envia, então só vai o que ela pode ver).
-  if(route==='/api/whatsapp/enviar'){
+  if(route==='/api/whatsapp-enviar'||route==='/api/whatsapp/enviar'){
     if(request.method!=='POST')return json(response,405,{error:'Método não permitido.'});
     const wa=require('./whatsapp.cjs'),empresa=request.headers['x-empresa-id'];let body=null,phoneNumberId=null;
     try{body=await readJson(request,16384);

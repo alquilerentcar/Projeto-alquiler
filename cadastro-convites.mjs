@@ -9,6 +9,7 @@ const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.text
 const data=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Manaus',dateStyle:'short',timeStyle:'short'}):'';
 
 export function linkCadastro(token){return location.origin+'/cadastro#c='+token;}
+export function linkFixo(codigo){return location.origin+'/cadastro?l='+codigo;}
 export function mensagemWhatsapp(empresa,link){return `Olá! Para agilizar sua locação na ${empresa}, preencha seu cadastro e envie as fotos dos documentos por este link (vale 7 dias): ${link}`;}
 
 const CSS=`.cadastro-convites-lista{display:grid;gap:8px}
@@ -33,7 +34,7 @@ export function montarConvites({supabase,company,host,botaoHost,notify,aprovar})
   const nome=el('input'),tel=el('input');nome.maxLength=160;tel.inputMode='tel';tel.placeholder='(92) 99999-9999';nome.setAttribute('aria-label','Nome do locatário');tel.setAttribute('aria-label','WhatsApp do locatário');
   const g=el('div',null,'form-grid');const l1=el('label');l1.append(el('span','Nome (opcional)'),nome);const l2=el('label');l2.append(el('span','WhatsApp (opcional)'),tel);g.append(l1,l2);
   const res=el('div'),erro=el('p',null,'cadastro-link-erro');
-  body.append(el('p','A pessoa preenche os dados e manda as fotos da CNH, do RG e do comprovante pelo celular. O link vale 7 dias e só pode ser usado uma vez. O cadastro chega aqui para vocês conferirem antes de virar locatário.','section-note'),g,erro,res);
+  body.append(caixaFixo(),el('h3','Link para uma pessoa'),el('p','A pessoa preenche os dados e manda as fotos da CNH, do RG e do comprovante pelo celular. O link vale 7 dias e só pode ser usado uma vez. O cadastro chega aqui para vocês conferirem antes de virar locatário.','section-note'),g,erro,res);
   const ok=el('button','Gerar link','btn btn-primary');ok.type='button';foot.append(fechar,ok);dlg.append(head,body,foot);
   ok.onclick=async()=>{erro.textContent='';const t=normalizePhone(tel.value);if(t&&!validPhone(t)){erro.textContent='Confira o WhatsApp com DDD.';return;}ok.disabled=true;
    try{const {data:c,error}=await supabase.rpc('cadastro_convite_criar',{p_empresa:company.id,p_nome:nome.value.trim()||null,p_telefone:t||null});if(error)throw error;
@@ -46,6 +47,19 @@ export function montarConvites({supabase,company,host,botaoHost,notify,aprovar})
    catch(e){erro.textContent=e.message||'Não foi possível gerar o link.';}finally{ok.disabled=false;}};
   dlg.showModal();nome.focus();}
 
+ // Link fixo da empresa: o mesmo link para todos (IA da Meta, WhatsApp, Instagram). Cada pessoa ganha um cadastro próprio.
+ function caixaFixo(){const box=el('div',null,'cadastro-convite-docs cadastro-link-fixo');box.append(el('strong','Link fixo da empresa (para a IA do WhatsApp, Instagram, site)'),
+  el('span','É sempre o mesmo link: pode deixar nas respostas automáticas. Cada pessoa que abrir faz o próprio cadastro, que chega aqui para conferência. Se começar a chegar cadastro estranho, troque o link.'));
+  const campo=el('input',null,'cadastro-link-campo');campo.readOnly=true;campo.value='Carregando…';campo.setAttribute('aria-label','Link fixo de cadastro');
+  const copiar=el('button','Copiar link fixo','btn btn-primary'),trocar=el('button','Trocar link','btn btn-quiet'),info=el('span',null,'cadastro-convite-info'),er=el('span',null,'cadastro-link-erro');copiar.type=trocar.type='button';copiar.disabled=trocar.disabled=true;
+  const acoes=el('div',null,'cadastro-link-acoes');acoes.append(copiar,trocar,info);box.append(campo,acoes,er);
+  const mostrar=r=>{campo.value=linkFixo(r.codigo);info.textContent=r.cadastros?r.cadastros+' cadastro(s) já chegaram por este link.':'';copiar.disabled=trocar.disabled=false;};
+  supabase.rpc('cadastro_link_fixo',{p_empresa:company.id}).then(({data:r,error})=>{if(error){campo.value='';er.textContent=error.message||'Não foi possível carregar o link fixo.';return;}mostrar(r);});
+  copiar.onclick=async()=>{try{await navigator.clipboard.writeText(campo.value);copiar.textContent='Copiado';}catch{campo.select();copiar.textContent='Selecione e copie';}};
+  trocar.onclick=async()=>{if(!confirm('Trocar o link fixo? O link atual para de funcionar na hora e você vai precisar colar o novo na IA do WhatsApp.'))return;trocar.disabled=true;er.textContent='';
+   const {data:r,error}=await supabase.rpc('cadastro_link_trocar',{p_empresa:company.id});if(error){er.textContent=error.message;trocar.disabled=false;return;}mostrar(r);copiar.textContent='Copiar link fixo';notify('Link trocado. Atualize o link na IA do WhatsApp.');};
+  return box;}
+
  // Lista: cadastros aguardando conferência e links ainda abertos.
  async function carregar(){const {data:l,error}=await supabase.rpc('cadastro_convites_listar',{p_empresa:company.id});itens=error?[]:(l||[]);desenhar();}
  function desenhar(){host.replaceChildren();if(!itens.length){host.hidden=true;return;}host.hidden=false;
@@ -54,7 +68,7 @@ export function montarConvites({supabase,company,host,botaoHost,notify,aprovar})
   const lista=el('div',null,'cadastro-convites-lista');
   for(const c of itens){const linha=el('div',null,'cadastro-convite '+c.status),info=el('div'),acoes=el('div',null,'table-actions');
    const st={preenchido:'Aguardando conferência',aberto:'Link enviado · aguardando a pessoa',vencido:'Link vencido'}[c.status]||c.status;
-   info.append(el('strong',c.nome||'Sem nome'),el('span',[c.telefone?formatPhone(c.telefone):'',st,c.status==='preenchido'?'enviado em '+data(c.preenchido_em):'criado em '+data(c.criado_em)].filter(Boolean).join(' · '),'cadastro-convite-info'));
+   info.append(el('strong',c.nome||'Sem nome'),el('span',[c.telefone?formatPhone(c.telefone):'',st,c.pelo_link_fixo?'pelo link fixo':'',c.status==='preenchido'?'enviado em '+data(c.preenchido_em):'criado em '+data(c.criado_em)].filter(Boolean).join(' · '),'cadastro-convite-info'));
    if(c.status==='preenchido'){const conf=el('button','Conferir e aprovar','btn btn-primary');conf.type='button';conf.onclick=()=>aprovar(c);acoes.append(conf);}
    const canc=el('button',c.status==='preenchido'?'Recusar':'Cancelar link','btn btn-quiet');canc.type='button';
    canc.onclick=async()=>{if(!confirm(c.status==='preenchido'?'Recusar este cadastro? Ele não vira locatário (fica registrado).':'Cancelar este link? Ele para de funcionar.'))return;

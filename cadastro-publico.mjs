@@ -6,7 +6,12 @@ import {validCpf,validPhone,validEmail,formatCpf,formatPhone,onlyDigits,normaliz
 
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3',{auth:{persistSession:false,autoRefreshToken:false}});
 const $=s=>document.querySelector(s),form=$('#cp-form'),aviso=$('#cp-aviso'),erro=$('#cp-erro');
-const token=new URLSearchParams(location.hash.slice(1)).get('c')||'';
+// Link individual: /cadastro#c=CÓDIGO. Link fixo da empresa (para a IA/WhatsApp): /cadastro?l=CÓDIGO ou #l=CÓDIGO.
+let token=new URLSearchParams(location.hash.slice(1)).get('c')||'';
+const codigoFixo=(new URLSearchParams(location.search).get('l')||new URLSearchParams(location.hash.slice(1)).get('l')||'').toLowerCase();
+const CHAVE_FIXO='bgsys:cadastro-fixo:'+codigoFixo;
+const lerSessao=()=>{try{return sessionStorage.getItem(CHAVE_FIXO)||'';}catch{return '';}};
+const gravarSessao=v=>{try{v?sessionStorage.setItem(CHAVE_FIXO,v):sessionStorage.removeItem(CHAVE_FIXO);}catch{}};
 const DOCS=[['cnh','CNH'],['rg','RG'],['comprovante','comprovante de residência']],TIPOS={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
 let convite=null;const enviados={};
 
@@ -14,6 +19,17 @@ function mostrarAviso(icone,titulo,texto){form.hidden=true;$('#cp-sub').textCont
  const i=document.createElement('div');i.className='cp-icone';i.textContent=icone;const h=document.createElement('h2');h.textContent=titulo;const p=document.createElement('p');p.textContent=texto;aviso.append(i,h,p);}
 
 async function abrir(){
+ if(codigoFixo&&!token){
+  if(!/^[0-9a-f]{20}$/.test(codigoFixo))return mostrarAviso('🔗','Link incompleto','Abra o link exatamente como a locadora enviou.');
+  // Recarregar a página continua o mesmo cadastro (não cria outro).
+  const salvo=lerSessao();
+  if(/^[0-9a-f]{64}$/.test(salvo)){const {data:v}=await db.rpc('cadastro_publico_abrir',{p_token:salvo});if(v?.situacao==='aberto'||v?.situacao==='enviado')token=salvo;else gravarSessao('');}
+  if(!token){const {data:n,error:er}=await db.rpc('cadastro_link_abrir',{p_codigo:codigoFixo});
+   if(er)return mostrarAviso('⚠️','Não foi possível abrir','Confira sua internet e tente de novo em instantes.');
+   if(n?.situacao==='limite')return mostrarAviso('⏳','Muitos acessos agora','Tente de novo daqui a uma hora ou fale com a locadora.');
+   if(n?.situacao!=='aberto'||!n.token)return mostrarAviso('🔗','Link inválido','Este link não vale mais. Peça o link novo à locadora.');
+   token=n.token;gravarSessao(token);}
+ }
  if(!/^[0-9a-f]{64}$/.test(token))return mostrarAviso('🔗','Link incompleto','Abra o link exatamente como a locadora enviou. Se continuar assim, peça um novo.');
  const {data,error}=await db.rpc('cadastro_publico_abrir',{p_token:token});
  if(error)return mostrarAviso('⚠️','Não foi possível abrir','Confira sua internet e tente de novo em instantes.');

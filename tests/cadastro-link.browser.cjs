@@ -35,7 +35,8 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
   await f('nome_completo').fill('joão victor cunha');await f('cpf').fill('52998224725');await f('contato_1_numero').fill('92991234567');
   // Sem CNH não envia.
   await f('aceite').check();await page.locator('button[type=submit]').click();assert.match(await page.locator('#cp-erro').innerText(),/CNH/);
-  await f('cpf').fill('1234567');await page.locator('button[type=submit]').click();assert.match(await page.locator('#cp-erro').innerText(),/CPF tem 11/);await f('cpf').fill('529.982.247-25');
+  await f('cpf').fill('12345678901');await f('cpf').blur();assert.match(await page.locator('.cp-alerta-cpf').innerText(),/CPF inválido/,'alerta de CPF');
+  await f('cpf').fill('1234567');await page.locator('button[type=submit]').click();assert.match(await page.locator('#cp-erro').innerText(),/CPF tem 11/);await f('cpf').fill('529.982.247-25');await f('cpf').blur();assert.equal(await page.locator('.cp-alerta-cpf').innerText(),'','alerta some com CPF certo');
   await f('cep').fill('69057000');await f('cep').blur();await page.waitForFunction(()=>document.querySelector('[name=cidade]').value==='Manaus');assert.equal(await f('endereco').inputValue(),'Rua das Flores');
   await f('numero').fill('120');await f('email').fill('Joao@Exemplo.com');
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');

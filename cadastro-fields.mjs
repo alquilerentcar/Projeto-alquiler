@@ -1,9 +1,16 @@
 import {formatCpf,formatCnpj,formatPhone,upperName,validCpf,validCnpj,validEmail,validPhone,onlyDigits} from './cadastro-core.mjs';
+// Aviso vermelho embaixo do campo de CPF. Só informa: o cadastro continua podendo ser salvo.
+export const TEXTO_CPF_INVALIDO='CPF inválido: confira os números. Se estiver certo, pode salvar assim mesmo.';
+export function alertaCpf(input){let p=input.parentElement.querySelector('.cpf-alerta');if(!p){p=document.createElement('small');p.className='cpf-alerta';p.setAttribute('role','status');p.style.cssText='display:block;color:#b42318;font-weight:600;margin-top:4px';input.after(p);}
+ return mostrar=>{p.textContent=mostrar?TEXTO_CPF_INVALIDO:'';p.hidden=!mostrar;};}
 export function bindClientFields(form){
  const status=document.createElement('p');status.className='section-note';status.setAttribute('role','status');form.querySelector('.dialog-body').prepend(status);
  const text=message=>status.textContent=message;
  for(const name of ['nome_completo','nome_fantasia','nome_pai','nome_mae',...Array.from({length:4},(_,i)=>'contato_'+(i+1)+'_responsavel')]){const input=form.elements[name];if(input)input.addEventListener('blur',()=>{input.value=upperName(input.value);if(name==='nome_completo'&&!form.elements.contato_1_responsavel.value)form.elements.contato_1_responsavel.value=input.value;});}
  for(const [name,format,check,label]of [['cnpj',formatCnpj,validCnpj,'CNPJ'],...Array.from({length:4},(_,i)=>['contato_'+(i+1)+'_numero',formatPhone,validPhone,'Telefone'])]){const input=form.elements[name];if(!input)continue;const apply=()=>input.value=format(input.value);input.addEventListener('format-field',apply);input.addEventListener('blur',()=>{apply();if(!input.value)return;text(check(input.value)?label==='Telefone'?'Formato do telefone conferido. Linha ativa e titularidade não verificadas.':label+' com dígitos verificadores válidos. Situação cadastral não consultada na Receita.':'Confira '+label.toLowerCase()+': formato ou dígitos inválidos.');});}
+ // CPF: só alerta (não bloqueia o salvar) quando os dígitos verificadores não batem.
+ const cpf=form.elements.cpf;if(cpf){const aviso=alertaCpf(cpf);const conferir=()=>{const d=onlyDigits(cpf.value);if(d.length===11)cpf.value=formatCpf(d);aviso(d.length===11&&!validCpf(d));};
+  cpf.addEventListener('blur',conferir);cpf.addEventListener('format-field',conferir);cpf.addEventListener('input',()=>{if(onlyDigits(cpf.value).length!==11)aviso(false);});form.addEventListener('reset',()=>aviso(false));}
  form.elements.email.addEventListener('blur',()=>{const input=form.elements.email;input.value=input.value.trim().toLowerCase();if(input.value)text(validEmail(input.value)?'Formato do e-mail conferido. A existência da caixa postal não foi confirmada.':'Confira o formato do e-mail.');});
  const cep=form.elements.cep,button=document.createElement('button');button.type='button';button.className='btn btn-quiet';button.textContent='Buscar endereço pelo CEP';cep.parentElement.append(button);let sequence=0;
  cep.addEventListener('format-field',()=>{const s=onlyDigits(cep.value);cep.value=s.length===8?s.slice(0,5)+'-'+s.slice(5):s;});

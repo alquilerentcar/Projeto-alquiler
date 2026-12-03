@@ -12,7 +12,12 @@
     "test:ajustes": "node --test tests/ajustes-20261030.test.mjs && node tests/ajustes-20261030.browser.cjs",
     "test:locacao": "node --test tests/locacao-fluxo.test.mjs tests/locacao-rapida.test.mjs && node tests/locacao-painel.browser.cjs && node tests/encerramento-rapido.sql.cjs",
     "test:contas-receber": "node --test tests/contas-receber.test.mjs && node tests/contas-receber.browser.cjs && node tests/caucao-contas-receber.sql.cjs",
-    "test:pdf-diarias": "node --test tests/pdf-diarias.test.mjs && node tests/pdf-diarias.sql.cjs"
+    "test:pdf-diarias": "node --test tests/pdf-diarias.test.mjs && node tests/pdf-diarias.sql.cjs",
+    "test:melhorias": "node --test tests/melhorias-20261203.test.mjs && node tests/melhorias-vinculo.sql.cjs",
+    "test:oficina": "node --test tests/oficina.test.mjs tests/oficina-nfe-orcamento.test.mjs && node tests/oficina.sql.cjs && node tests/oficina-acessos.sql.cjs && node tests/oficina.browser.cjs",
+    "check:migracoes": "node scripts/verificar-migracoes.cjs",
+    "verificar": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:payments && npm run test:contas-receber && npm run test:http && node tests/whatsapp-servidor.test.cjs",
+    "verificar:ci": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:payments && node --test tests/contas-receber.test.mjs && node tests/contas-receber.browser.cjs && npm run test:http && node tests/whatsapp-servidor.test.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.12",

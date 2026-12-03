@@ -1,3 +1,5 @@
+import {escolherVinculoCobranca} from './oficina-cobranca.mjs?v=20261203';
+import {carregarBaseOficina} from './oficina-carregamento.mjs?v=20261203';
 import {lerQuantidade,lerValor,normalizarCodigo,adicionarItem,situacaoEstoque,conferirItens,itensEntrada,itensSaida,fmtQtd,STATUS,rotuloManutencao,SITUACOES_SAIDA} from './oficina-core.mjs?v=20261124';
 import {lerNFe,casarItens} from './nfe-core.mjs?v=20261123b';
 import {celebrar} from './celebrar.mjs?v=20261128';
@@ -24,21 +26,21 @@ let CATS=Object.entries(CAT_ITEM).map(([chave,nome])=>({chave,nome,ativo:true,it
 // Categorias que aparecem para escolher: as ativas e a que o item já tem.
 const catsEscolha=atual=>CATS.filter(c=>c.ativo||c.chave===atual);
 const DESTINO={manutencao:'Carro (manutenção)',uso_consumo:'Uso e consumo',obra:'Construção em andamento',revenda:'Revenda',perda:'Perda / descarte'};
-const CSS='#oficina section.panel{padding:22px 26px;margin-bottom:16px}#oficina .ofi-linha{display:flex;flex-wrap:wrap;gap:12px;align-items:end}#oficina .ofi-linha label{display:flex;flex-direction:column;gap:4px}#oficina .ofi-scan{font-size:1.25rem;padding:12px 14px;width:min(520px,100%)}#oficina table input,#oficina table select{width:110px}#oficina .table-actions select{width:auto;min-width:170px}#oficina .ofi-alerta{color:#b42318;font-weight:600}#oficina .ofi-ok{color:#067647;font-weight:600}#oficina .ofi-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}#oficina .ofi-tabs a{padding:8px 14px;border-radius:8px;border:1px solid #dfe2e8;text-decoration:none;color:inherit;background:#fbfbfc}#oficina .ofi-tabs a[aria-current=page]{background:#1d3fa8;color:#fff;border-color:#1d3fa8}#oficina .ofi-erro{color:#b42318}.ofi-sem-valor{color:#b42318;font-weight:600}#oficina textarea{width:100%;min-height:80px}#oficina-dialog .ofi-linha{display:flex;flex-wrap:wrap;gap:12px;align-items:end}#oficina-dialog .ofi-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;border:1px solid var(--line,#d8dce3);border-radius:8px;padding:8px 12px;margin:10px 0}#oficina-dialog .ofi-checks legend{font-weight:600;padding:0 4px}#oficina-dialog .ofi-linha label{display:flex;flex-direction:column;gap:4px}#oficina-dialog .ofi-totais{display:grid;grid-template-columns:auto auto;gap:4px 24px;justify-content:end;margin-top:12px}#oficina-dialog .ofi-totais strong{text-align:right}#oficina-dialog .ofi-erro{color:#b42318}#oficina-dialog{max-width:min(1100px,96vw)}#oficina-dialog[open]{display:flex;flex-direction:column}#oficina-dialog>.dialog-header,#oficina-dialog>.dialog-footer{flex:none}#oficina-dialog>.dialog-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:16px}#oficina-dialog>.client-form{min-height:0}#oficina .ofi-nf td select{width:220px}#oficina .ofi-foto,#oficina-dialog .ofi-foto{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e5ea}#oficina .ofi-foto .ok,#oficina-dialog .ofi-foto .ok{color:#067647;font-weight:600}.ofi-badge{display:inline-block;padding:2px 10px;border-radius:999px;background:#eef1f8;font-size:.85em}.ofi-badge.aprovado{background:#dcfae6;color:#067647}.ofi-badge.reprovado{background:#fee4e2;color:#b42318}.ofi-badge.aguardando_aprovacao{background:#fef0c7;color:#93370d}';
+
 
 // Oficina: manutenções dos carros, entrada e saída de peças pelo leitor de código de barras e estoque.
 export async function mountOficina({db,company,host,admin,secao='manutencoes',params=new URLSearchParams()}){
- if(!document.querySelector('#oficina-styles')){const st=el('style');st.id='oficina-styles';st.textContent=CSS;document.head.append(st);}
+ if(!document.querySelector('#oficina-styles')){const st=el('link');st.id='oficina-styles';st.rel='stylesheet';st.href='/oficina.css?v=20261203';document.head.append(st);}
  host.replaceChildren();const wrap=el('div');wrap.id='oficina';host.append(wrap);
  const tabs=el('nav',null,'ofi-tabs');tabs.setAttribute('aria-label','Áreas da oficina');
  for(const [k,l] of ABAS){const a=el('a',l);a.href='oficina.html?secao='+k;if(k===secao)a.setAttribute('aria-current','page');tabs.append(a);}
  const status=el('p',null,'flow-note');status.setAttribute('aria-live','polite');const body=el('div');wrap.append(status,body);// Navegação só pelo menu lateral (igual ao resto do sistema): as abas não aparecem mais.
- const rpc=async(name,args)=>{const r=await db.rpc(name,args);if(r.error)throw Error(missing(r.error)?SETUP:r.error.message);return r.data;};
+ const rpc=async(name,args)=>{const r=await db.rpc(name,args);if(r.error)throw Object.assign(Error(missing(r.error)?(['oficina_locacoes_cobranca','oficina_cobrar_vinculada'].includes(name)?'Aplique sql/20261203_01_oficina_vinculo.sql para ativar o vínculo seguro da cobrança.':SETUP):r.error.message),{code:r.error.code});return r.data;};
  let painel={produtos:[],servicos:[],manutencoes:[],frota_em_manutencao:[],rateio:{corretiva:50,preventiva:0,margem_corretiva:40},analista:false};
  const regraTexto=()=>{const r=painel.rateio,mg=Number(r.margem_corretiva??0);return `Corretiva: ${mg?'peça pelo custo da nota +'+String(mg).replace('.',',')+'%, ':''}${r.corretiva}% locatário e ${100-r.corretiva}% empresa. Preventiva: ${Number(r.preventiva)?r.preventiva+'% locatário e '+(100-r.preventiva)+'% empresa':'100% empresa'}. Batida / avaria: 100% locatário.`;};
  const RELATORIOS_CARRO=false;
  async function carregarCategorias(){try{const l=await rpc('oficina_categorias_listar',{p_empresa:company.id});if(Array.isArray(l)&&l.length){CATS=l;for(const k of Object.keys(CAT_ITEM))delete CAT_ITEM[k];for(const c of l)CAT_ITEM[c.chave]=c.nome;}}catch{}}
- async function carregar(){await carregarCategorias();painel=await rpc('oficina_painel',{p_empresa:company.id});painel.vistorias=null;if(RELATORIOS_CARRO)try{painel.vistorias=await rpc('oficina_vistorias_resumo',{p_empresa:company.id});}catch{}}
+ async function carregar(){const base=await carregarBaseOficina(rpc,company.id,secao);const l=base.categorias.data;if(Array.isArray(l)&&l.length){CATS=l;for(const k of Object.keys(CAT_ITEM))delete CAT_ITEM[k];for(const c of l)CAT_ITEM[c.chave]=c.nome;}painel=base.painel;painel.vistorias=null;if(RELATORIOS_CARRO)try{painel.vistorias=await rpc('oficina_vistorias_resumo',{p_empresa:company.id});}catch{}}
  try{await carregar();}catch(e){status.textContent=e.message;return;}
  const abertas=()=>painel.manutencoes.filter(m=>['aberta','aguardando_pecas'].includes(m.status));
  const campo=(host,label,input)=>{const l=el('label');l.append(el('span',label),input);host.append(l);return input;};
@@ -665,7 +667,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    w.document.open();w.document.write(paginaOrdemServico({orcamento:o,vistorias:vs,urls}));w.document.close();w.focus();setTimeout(()=>w.print(),800);}
   catch(e){w.close();alert(e.message);}
  }
- async function orcamento(m){
+ async function orcamento(m){if(secao==='clientes')painel=await rpc('oficina_painel',{p_empresa:company.id});
   dialog.replaceChildren();const head=el('div',null,'dialog-header'),box=el('div',null,'dialog-body'),fechar=btn('Fechar');fechar.onclick=()=>dialog.close();head.append(el('h2','Orçamento · '+rotuloManutencao(m)),fechar);dialog.append(head,box);
   box.append(el('p','Carregando…'));if(!dialog.open)dialog.showModal();
   let o;try{o=await rpc('oficina_orcamento',{p_empresa:company.id,p_manutencao:m.id});}catch(e){box.replaceChildren(el('p',e.message,'ofi-erro'));return;}
@@ -746,8 +748,8 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    const fila=el('p',null,'section-note');let filaIni=null;
    rpc('oficina_fila_inicio',{p_empresa:company.id,p_manutencao:m.id}).then(f=>{filaIni=f.inicio;pri.value=f.inicio;fila.textContent=f.ultimo_vencimento?`Entra na fila: ${o.responsavel.nome} já tem parcelas até ${f.ultimo_vencimento.split('-').reverse().join('/')} (${f.ultima_descricao}). A primeira parcela fica para ${f.inicio.split('-').reverse().join('/')}.`:'Sem outras parcelas em aberto: começa junto com a diária.';}).catch(()=>{});
    const calc=()=>{const n=Math.max(1,Math.min(120,Number(par.value)||1));prev.textContent=`${n} × ${brl(Number(o.totais.locatario)/n)} por dia, junto com a diária e o caução.`;};par.oninput=calc;calc();c.append(prev,cob,fila);
-   cob.onclick=()=>{const n=Number(par.value);if(filaIni&&pri.value<filaIni&&!confirm(`A data escolhida fica antes do fim das parcelas que o locatário já tem (fila começa em ${filaIni.split('-').reverse().join('/')}). Vão cair duas parcelas no mesmo dia. Continuar mesmo assim?`))return;if(!confirm(`Lançar ${brl(o.totais.locatario)} para ${o.responsavel.nome} em ${n} parcela(s) diária(s) a partir de ${pri.value.split('-').reverse().join('/')}? Depois disso a manutenção não aceita novas peças nem serviços.`))return;
-    acao('oficina_cobrar_locatario',{p_parcelas:n,p_primeiro:pri.value},`${brl(o.totais.locatario)} lançados na locação de ${o.responsavel.nome} em ${n} parcela(s) diária(s).`);};
+   cob.onclick=async()=>{if(cob.disabled)return;const n=Number(par.value);if(filaIni&&pri.value<filaIni&&!confirm(`A data escolhida fica antes do fim das parcelas que o locatário já tem (fila começa em ${filaIni.split('-').reverse().join('/')}). Vão cair duas parcelas no mesmo dia. Continuar mesmo assim?`))return;if(!confirm(`Lançar ${brl(o.totais.locatario)} para ${o.responsavel.nome} em ${n} parcela(s) diária(s) a partir de ${pri.value.split('-').reverse().join('/')}? Depois disso a manutenção não aceita novas peças nem serviços.`))return;
+    cob.disabled=true;try{const vinculo=await escolherVinculoCobranca(rpc,company.id,m.id);if(!vinculo)return;await acao('oficina_cobrar_vinculada',{p_parcelas:n,p_primeiro:pri.value,...vinculo},`${brl(o.totais.locatario)} lançados na locação de ${o.responsavel.nome} em ${n} parcela(s) diária(s).`);}catch(e){erro.textContent=e.message;}finally{cob.disabled=false;}};
    box.append(el('h3','Cobrança do locatário'),c);}
   dialog.append(acoes);
  }

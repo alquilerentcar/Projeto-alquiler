@@ -37,6 +37,7 @@ files['/relatorios.html']=['relatorios.html','text/html; charset=utf-8'];
 files['/relatorios.js']=['relatorios.js','text/javascript; charset=utf-8'];
 files['/pendencias-operacao.mjs']=['pendencias-operacao.mjs','text/javascript; charset=utf-8'];
 files['/termos-locacao.mjs']=['termos-locacao.mjs','text/javascript; charset=utf-8'];
+for(const name of ['oficina-cobranca.mjs','oficina-carregamento.mjs','oficina.css'])files['/'+name]=[name,name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'];
 files['/frota.js']=['frota.js','text/javascript; charset=utf-8'];
 files['/document-kind.mjs']=['document-kind.mjs','text/javascript; charset=utf-8'];
 files['/frota-core.mjs']=['frota-core.mjs','text/javascript; charset=utf-8'];
@@ -261,7 +262,7 @@ async function handler(request,response) {
     catch(error){console.error('whatsapp webhook',error.message);return json(response,500,{error:'Falha ao registrar.'});}
   }
   if(route.startsWith('/api/')) {
-    try { await requireModule(request, 'locacao');
+    try { await require('./api-modulos.cjs').exigirModuloDaRota(request,route,(empresa,module)=>rpcUser(request,'acesso_modulo',{p_empresa:empresa,p_modulo:module}));
       if(route==='/api/assistente/configurar') {const allowed=await rpcUser(request,'acesso_desenvolvedor',{});if(!allowed)throw Object.assign(new Error('Somente o desenvolvedor pode configurar a integração.'),{status:403});}
     } catch(error){return json(response,error.status||503,{error:error.message,...(error.retryAfterSeconds?{retryAfterSeconds:error.retryAfterSeconds}:{})});}
   }

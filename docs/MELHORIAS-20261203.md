@@ -14,7 +14,7 @@ Ordem solicitada: **1 → 4 → 5 → 6 → 7 → 8**. Os pontos 2 e 3 do relat�
 
 7. **Permissões por recurso:** RECRUTA e as rotas de WhatsApp compartilhadas aceitam módulo Locação ou Oficina na empresa selecionada. Rotas contratuais e financeiras existentes continuam exigindo Locação. O desenvolvedor continua sendo exigido para configurar IA. A autorização de cada RPC e arquivo permanece no banco; esse ajuste não concede acesso a todas as empresas atendidas nem permite contornar RLS.
 
-8. **Verificação de publicação:** `npm run verificar` reúne manifesto, TypeScript, novos testes, oficina, locação, financeiro, HTTP e WhatsApp. Workflow GitHub Actions em Windows, com Node 24, para PR, push em main e execução manual. Os testes não usam o Supabase de produção. O workflow informa falhas, mas a exigência de aprovação desse check e o bloqueio da publicação na Vercel dependem das configurações do repositório; não foram presumidos nem alterados automaticamente. O primeiro resultado real do Actions deve ser conferido após o push.
+8. **Verificação de publicação:** `npm run verificar` reúne manifesto, TypeScript, novos testes, oficina, locação, financeiro, HTTP e WhatsApp. Workflow GitHub Actions em Windows, com Node 24, para PR, push em main e branches codex/** e execução manual. Os testes não usam o Supabase de produção. O workflow informa falhas, mas a exigência de aprovação desse check e o bloqueio da publicação na Vercel dependem das configurações do repositório; não foram presumidos nem alterados automaticamente. O primeiro resultado real do Actions deve ser conferido após o push.
 
 ## Ativar no Supabase
 

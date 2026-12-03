@@ -207,8 +207,8 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   page.once('dialog',d=>d.accept());await dlg.locator('button',{hasText:'Aprovar orçamento'}).click();await dlg.locator('.ofi-badge.aprovado').waitFor();
   assert.equal(await dlg.getByLabel('Parcelas diárias').inputValue(),'2');await dlg.getByLabel('Parcelas diárias').fill('5');assert.match(await dlg.innerText(),/5 × R\$\s15,00 por dia/);
   page.once('dialog',d=>{assert.match(d.message(),/Lançar R\$\s75,00 para LOCATÁRIO FICTÍCIO em 5 parcela\(s\) diária\(s\)/);d.accept();});
-  await dlg.locator('button',{hasText:'Lançar na locação do locatário'}).click();await page.getByRole('button',{name:'Confirmar vínculo e continuar',exact:true}).click();await page.getByRole('button',{name:'Confirmar vínculo e continuar',exact:true}).click();await page.waitForFunction(()=>/lançados na locação de LOCATÁRIO FICTÍCIO em 5 parcela/.test(document.querySelector('#oficina .flow-note').textContent));
-  const cobArgs=await page.evaluate(()=>window.calls.find(c=>c.name==='oficina_cobrar_vinculada').args);assert.equal(cobArgs.p_parcelas,5);assert.equal(cobArgs.p_locacao,'loc1');assert.equal(cobArgs.p_sem_locacao,false);assert.equal(cobArgs.p_locacao,'loc1');assert.equal(cobArgs.p_sem_locacao,false);assert.match(cobArgs.p_primeiro,/^\d{4}-\d{2}-\d{2}$/);
+  await dlg.locator('button',{hasText:'Lançar na locação do locatário'}).click();await page.getByRole('button',{name:'Confirmar vínculo e continuar',exact:true}).click();await page.waitForFunction(()=>/lançados na locação de LOCATÁRIO FICTÍCIO em 5 parcela/.test(document.querySelector('#oficina .flow-note').textContent));
+  const cobArgs=await page.evaluate(()=>window.calls.find(c=>c.name==='oficina_cobrar_vinculada').args);assert.equal(cobArgs.p_parcelas,5);assert.equal(cobArgs.p_locacao,'loc1');assert.equal(cobArgs.p_sem_locacao,false);assert.match(cobArgs.p_primeiro,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(await dlg.locator('button',{hasText:'Lançar na locação'}).count(),0,'depois de cobrar, some');
   assert.deepEqual(page.errors,[]);
 

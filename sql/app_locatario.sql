@@ -2,7 +2,7 @@
 -- ATENÇÃO: se rodar este arquivo de novo, rode em seguida sql/app_locatario_abas.sql (ele traz as versões novas de app_documentos e app_documento_permitido).
 -- Base do aplicativo do locatário (sistema separado, mesmo banco):
 -- 1. O administrador escolhe quais locatários entram no app (precisa de CPF, data de nascimento e celular no cadastro).
--- 2. Primeiro acesso (ou "esqueci a senha"): CPF + data de nascimento -> código no WhatsApp do cadastro -> o locatário cria a senha.
+-- 2. Primeiro acesso (ou "esqueci a senha"): CPF + data de nascimento -> código no WhatsApp e/ou no e-mail do cadastro -> o locatário cria a senha.
 --    Quem confere CPF/nascimento/código é o servidor do app (chave de serviço); nada disso fica aberto ao público.
 -- 3. Depois ele entra com CPF + senha e só vê os próprios dados, sempre por funções app_*; nenhuma tabela é aberta a ele.
 -- 4. Documentos do veículo: lidos de carro_documentos (já existente, do CRLV); esta base não altera essa tabela.
@@ -51,7 +51,7 @@ begin
    coalesce(x.liberado,false) liberado,x.liberado_em,(x.auth_user_id is not null) vinculado,x.senha_criada_em,x.ultimo_acesso_em,
    array_remove(array[case when length(regexp_replace(coalesce(c.cpf,''),'\D','','g'))<>11 then 'CPF' end,
     case when c.data_nascimento is null then 'data de nascimento' end,
-    case when length(regexp_replace(coalesce(c.contato_1_numero,''),'\D','','g'))<10 then 'celular' end],null) faltando
+    case when length(regexp_replace(coalesce(c.contato_1_numero,''),'\D','','g'))<10 and coalesce(to_jsonb(c)->>'email','') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then 'celular ou e-mail' end],null) faltando
   from public.clientes c left join public.locatario_app_acessos x on x.empresa_id=p_empresa and x.cliente_id=c.id
   -- Todos os locatários da empresa (também os antigos, sem carro agora).
   where c.empresa_id=p_empresa and coalesce(to_jsonb(c)->>'tipo_pessoa','PF')<>'PJ'
@@ -71,8 +71,8 @@ begin
  if c.id is null or p_liberado is null then raise exception 'Locatário não encontrado nesta empresa.'; end if;
  v_cpf:=regexp_replace(coalesce(c.cpf,''),'\D','','g');
  if p_liberado then
-  if length(v_cpf)<>11 or c.data_nascimento is null or length(regexp_replace(coalesce(c.contato_1_numero,''),'\D','','g'))<10 then
-   raise exception 'Para liberar o app, o cadastro precisa ter CPF, data de nascimento e celular (WhatsApp).';
+  if length(v_cpf)<>11 or c.data_nascimento is null or (length(regexp_replace(coalesce(c.contato_1_numero,''),'\D','','g'))<10 and coalesce(to_jsonb(c)->>'email','') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then
+   raise exception 'Para liberar o app, o cadastro precisa ter CPF, data de nascimento e celular (WhatsApp) ou e-mail.';
   end if;
   -- O login é pelo CPF: dois cadastros liberados com o mesmo CPF não podem existir.
   if exists(select 1 from public.locatario_app_acessos a join public.clientes o on o.id=a.cliente_id
@@ -105,7 +105,7 @@ revoke all on function public.app_limite(text,text,text) from public,anon,authen
 create or replace function public.app_codigo_pedir(p_cpf text,p_nascimento date,p_ip text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare v_cpf text:=regexp_replace(coalesce(p_cpf,''),'\D','','g'); v_ip text:=left(nullif(trim(coalesce(p_ip,'')),''),64);
- n int; a public.locatario_app_acessos; c public.clientes; fone text; cod text; emp text;
+ n int; a public.locatario_app_acessos; c public.clientes; fone text; mail text; cod text; emp text;
 begin
  if length(v_cpf)<>11 or p_nascimento is null then return jsonb_build_object('situacao','nao_confere'); end if;
  perform pg_advisory_xact_lock(hashtextextended('appcod'||v_cpf,0));
@@ -121,7 +121,10 @@ begin
  select * into c from public.clientes where id=a.cliente_id;
  fone:=regexp_replace(coalesce(c.contato_1_numero,''),'\D','','g');
  if length(fone) between 10 and 11 then fone:='55'||fone; end if;
- if length(fone) not between 12 and 13 then return jsonb_build_object('situacao','sem_celular'); end if;
+ if length(fone) not between 12 and 13 then fone:=null; end if;
+ mail:=lower(trim(coalesce(to_jsonb(c)->>'email','')));
+ if mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then mail:=null; end if;
+ if fone is null and mail is null then return jsonb_build_object('situacao','sem_celular'); end if;
  if (select count(*) from public.locatario_app_codigos k where k.cliente_id=a.cliente_id and k.criado_em>now()-interval '1 hour')>=3 then
   return jsonb_build_object('situacao','limite');
  end if;
@@ -131,7 +134,8 @@ begin
  insert into public.locatario_app_codigos(empresa_id,cliente_id,codigo_hash,expira_em,origem_ip)
  values(a.empresa_id,a.cliente_id,public.app_hash(a.cliente_id::text||':'||cod),now()+interval '10 minutes',v_ip);
  select coalesce(nullif(nome_fantasia,''),razao_social) into emp from public.empresas where id=a.empresa_id;
- return jsonb_build_object('situacao','enviar','codigo',cod,'telefone',fone,'telefone_final',right(fone,4),
+ return jsonb_build_object('situacao','enviar','codigo',cod,'telefone',fone,'telefone_final',right(fone,4),'email',mail,
+  'email_mascara',case when mail is null then null else left(mail,2)||'***@'||split_part(mail,'@',2) end,
   'primeiro_nome',initcap(split_part(trim(c.nome_completo),' ',1)),'empresa',emp,'ja_tem_senha',a.auth_user_id is not null);
 end $$;
 revoke all on function public.app_codigo_pedir(text,date,text) from public,anon,authenticated;

@@ -287,6 +287,18 @@ async function handler(request,response) {
       if(error.meta&&phoneNumberId)await rpcUser(request,'whatsapp_registrar_envio',{p_empresa:empresa,p_numero:body.numero_id,p_contato:String(body.para||'').replace(/\D/g,'')||'0',p_tipo:body.arquivo?'document':'text',p_texto:body.texto||null,p_arquivo_nome:body.arquivo?.nome||null,p_wamid:null,p_erro:error.message}).catch(()=>{});
       return json(response,error.status||500,{error:error.status?error.message:'Não foi possível enviar pelo WhatsApp.'});}
   }
+  // Strategia (rastreador): consulta de teste, só leitura e só para o administrador da empresa.
+  if(route==='/api/strategia-teste'&&request.method==='GET'){
+    try{const st=require('./strategia.cjs'),empresa=request.headers['x-empresa-id'];
+      if(!await rpcUser(request,'acesso_admin_empresa',{p_empresa:empresa}))throw Object.assign(new Error('Somente o administrador da empresa.'),{status:403});
+      if(!st.configurado())return json(response,200,{ativo:false});
+      const q=new URL(request.url,'http://localhost').searchParams,veiculo=q.get('veiculo');
+      if(!veiculo)return json(response,200,{ativo:true,veiculos:await st.veiculos()});
+      const dia=q.get('dia')||new Date(Date.now()-4*3600000-86400000).toISOString().slice(0,10);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))throw Object.assign(new Error('Dia inválido.'),{status:400});
+      return json(response,200,{ativo:true,dia,historico:await st.historico(veiculo,dia+' 00:00',dia+' 23:59')});}
+    catch(error){return json(response,error.status||500,{error:error.status?error.message:'Não foi possível consultar a Strategia.'});}
+  }
   if(route==='/api/locacoes/rascunho/excluir'){
    if(request.method!=='POST')return json(response,405,{error:'Método não permitido.'});
    try{const drafts=require('./rental-drafts.cjs');const body=await readJson(request,4096);const result=await (body?.tipo==='contrato'?drafts.deleteUnsignedContract:drafts.deleteDraft)(body,{empresa:request.headers['x-empresa-id'],url:supabaseUrl,serviceKey:process.env.SUPABASE_SERVICE_ROLE_KEY,rpc:(name,args)=>drafts.callDraftRpc(request,name,args,{url:supabaseUrl,key:supabaseKey})});return json(response,200,result);}catch(error){return json(response,error.status||500,{error:error.status?error.message:'Não foi possível concluir a exclusão do rascunho.'});}

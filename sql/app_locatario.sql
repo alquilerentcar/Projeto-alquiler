@@ -1,4 +1,5 @@
 -- SQL Editor, papel postgres. Rode depois de levantamento_saldo_inicial.sql.
+-- ATENÇÃO: se rodar este arquivo de novo, rode em seguida sql/app_locatario_abas.sql (ele traz as versões novas de app_documentos e app_documento_permitido).
 -- Base do aplicativo do locatário (sistema separado, mesmo banco):
 -- 1. O administrador escolhe quais locatários entram no app (precisa de CPF, data de nascimento e celular no cadastro).
 -- 2. Primeiro acesso (ou "esqueci a senha"): CPF + data de nascimento -> código no WhatsApp do cadastro -> o locatário cria a senha.

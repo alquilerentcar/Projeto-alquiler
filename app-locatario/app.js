@@ -24,7 +24,7 @@ let cpfPrimeiroAcesso='';
 enviar($('#f-entrar'),async d=>{const r=await servidor({acao:'entrar',cpf:d.cpf,senha:d.senha});await db.auth.setSession(r.sessao);$('#f-entrar').reset();await abrirInicio();});
 enviar($('#f-cpf'),async d=>{if(!d.nascimento)throw new Error('Informe a data de nascimento.');
  const r=await servidor({acao:'codigo',cpf:d.cpf,nascimento:d.nascimento});cpfPrimeiroAcesso=d.cpf;
- const onde=[r.final?'o WhatsApp terminado em '+r.final:'',r.email?'o e-mail '+r.email:''].filter(Boolean).join(' e para ');
+ const onde='o e-mail '+r.email+' (confira também a caixa de spam)';
  $('#senha-sub').textContent=`${r.nome?r.nome+', m':'M'}andamos um código para ${onde}. Ele vale 10 minutos.${r.ja_tem_senha?' A senha nova vai substituir a antiga.':''}`;
  $('#f-senha').reset();mostrar('t-senha');});
 enviar($('#f-senha'),async d=>{if(d.senha!==d.senha2)throw new Error('As duas senhas não são iguais.');

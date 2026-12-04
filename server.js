@@ -37,6 +37,7 @@ files['/relatorios.html']=['relatorios.html','text/html; charset=utf-8'];
 files['/relatorios.js']=['relatorios.js','text/javascript; charset=utf-8'];
 files['/pendencias-operacao.mjs']=['pendencias-operacao.mjs','text/javascript; charset=utf-8'];
 files['/termos-locacao.mjs']=['termos-locacao.mjs','text/javascript; charset=utf-8'];
+files['/app-locatario-equipe.mjs']=['app-locatario-equipe.mjs','text/javascript; charset=utf-8'];
 for(const name of ['oficina-cobranca.mjs','oficina-carregamento.mjs','oficina.css'])files['/'+name]=[name,name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'];
 files['/frota.js']=['frota.js','text/javascript; charset=utf-8'];
 files['/document-kind.mjs']=['document-kind.mjs','text/javascript; charset=utf-8'];

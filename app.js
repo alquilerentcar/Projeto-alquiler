@@ -5,6 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {montarConvites} from './cadastro-convites.mjs?v=20261202-fixo';
+import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204';
 
 const SUPABASE_URL = "https://xtelzwclrzzlsqjecscl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3";
@@ -325,6 +326,8 @@ async function init() {
   $("#cancel-button").addEventListener("click",clientGuard.requestClose);
   document.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => openDocument(button.dataset.open)));
   await loadClients(false);
+  // App do locatário: quem pode entrar (o administrador libera).
+  try { montarAppLocatario({ supabase, company: window.alquilerContext.company, botaoHost: $("#new-client-button"), notify }); } catch (e) { console.error(e); }
   // Link de cadastro do locatário: gerar e conferir o que chegou.
   const conviteHost = document.createElement("section"); conviteHost.className = "panel cadastro-convites"; conviteHost.hidden = true;
   $("#clients-table").closest("section")?.before(conviteHost);

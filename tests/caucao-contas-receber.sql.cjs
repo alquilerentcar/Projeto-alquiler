@@ -27,7 +27,7 @@ await db.exec(fs.readFileSync(root+'/sql/diarias_ocupacoes.sql','utf8'));await d
 await db.exec(fs.readFileSync(root+'/sql/clientes_operacao_complementos.sql','utf8').match(/create or replace function public\.cliente_debito_receber[\s\S]*?end \$\$;/)[0]);await db.exec(fs.readFileSync(root+'/sql/contas_receber_baixa.sql','utf8'));await db.exec(fs.readFileSync(root+'/sql/levantamento_saldo_inicial.sql','utf8'));await db.exec(`alter table clientes add column email text;alter table clientes add column telefone text;alter table carros add column marca text;alter table carros add column modelo text;alter table carros add column ano int;alter table carros add column cor text;alter table carros add column renavam text;alter table carros add column chassi text;
 create table storage.buckets(id text primary key,name text,public boolean);
 create table frota_km(id uuid primary key default gen_random_uuid(),empresa_id uuid,carro_id uuid,leitura_em timestamptz,km bigint,cliente_id uuid,responsavel text,ocupacao_chave text,observacoes text,criado_por uuid,criado_em timestamptz default now(),precisao_data text default 'hora',origem text default 'manual',unique(empresa_id,carro_id,leitura_em));
-create table empresas_nome(x int);alter table empresas add column nome_fantasia text;
+create table empresas_nome(x int);alter table empresas add column nome_fantasia text;alter table empresas add column razao_social text;create table carro_documentos(id uuid primary key,carro_id uuid,tipo text,nome text,arquivo_path text,criado_em timestamptz,arquivado_em timestamptz);
 create function auth.jwt() returns jsonb language sql as $$select coalesce(nullif(current_setting('test.jwt',true),''),'{}')::jsonb$$;`);
 await db.exec(fs.readFileSync(root+'/sql/app_locatario.sql','utf8'));
 await db.exec('create trigger locacao_status_controlado before insert or update on public.locacoes for each row execute function public.locacao_validar_status();');
@@ -136,13 +136,14 @@ await assert.rejects(()=>receber(id(974),45,JSON.stringify([{tipo:'diaria',grupo
 
 // App do locatário: só entra quem foi liberado, cada um vê só os próprios dados, KM entra na frota.
 const tenant=id(990);
-await db.query("update clientes set email='ana@exemplo.test',telefone='(92) 99999-0000' where id=$1",[client]);
-const lista0=(await one('select app_locatarios_lista($1) p',[company])).p;assert.ok(lista0.some(x=>x.cliente_id===client&&!x.liberado&&x.tem_contato));
-await assert.rejects(()=>db.query('select app_locatario_liberar($1,$2,true)',[company,other]),/e-mail ou o celular/);
-const asTenant=async(fn,jwt={email:'ana@exemplo.test'})=>{await db.exec(`set test.uid='${tenant}';set test.jwt='${JSON.stringify(jwt)}';`);try{return await fn();}finally{await db.exec(`set test.uid='${user}';set test.jwt='';`);}};
-await asTenant(()=>assert.rejects(()=>db.query('select app_entrar()'),/não está liberado/));
+await db.exec("alter table clientes add column if not exists cpf text;alter table clientes add column if not exists data_nascimento date;alter table clientes add column if not exists contato_1_numero text;");
+await db.query("update clientes set cpf='123.456.789-09',data_nascimento='1990-05-20',contato_1_numero='(92) 99999-0000' where id=$1",[client]);
+const lista0=(await one('select app_locatarios_lista($1) p',[company])).p;assert.ok(lista0.some(x=>x.cliente_id===client&&!x.liberado&&x.faltando.length===0));
+await assert.rejects(()=>db.query('select app_locatario_liberar($1,$2,true)',[company,other]),/CPF, data de nascimento e celular/);
+const asTenant=async(fn)=>{await db.exec(`set test.uid='${tenant}';`);try{return await fn();}finally{await db.exec(`set test.uid='${user}';`);}};
+await asTenant(()=>assert.rejects(()=>db.query('select app_entrar()'),/não liberado/));
 await db.query('select app_locatario_liberar($1,$2,true)',[company,client]);
-await asTenant(()=>assert.rejects(()=>db.query('select app_entrar()'),/não está liberado/),{email:'outra@exemplo.test'});
+await db.query('select app_vincular_login($1,$2,$3)',[company,client,tenant]);
 assert.equal((await asTenant(()=>one('select app_entrar() p'))).p.nome,'CLIENTE FICTÍCIO');
 const resumo=(await asTenant(()=>one('select app_resumo() p'))).p;
 assert.equal(resumo.veiculo.placa,'TEST10');assert.equal(Number(resumo.locacao.diaria),145);assert.equal(Number(resumo.caucao.total),1500);

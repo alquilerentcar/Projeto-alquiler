@@ -13,6 +13,8 @@ global.fetch=async(url,init={})=>{url=String(url);const body=init.body&&typeof i
  if(url.endsWith('/auth/v1/admin/users'))return ok({id:'auth-novo'});
  if(url.includes('/auth/v1/admin/users/'))return ok({id:'auth-velho'});
  if(url.includes('/auth/v1/token'))return body.password===senhaCerta?ok({access_token:'at',refresh_token:'rt',expires_in:3600}):ok({error:'invalid_grant'},400);
+ if(url.endsWith('/rpc/app_arquivos_permitidos'))return ok(body.p_itens.map(x=>x.path.startsWith('meu/')));
+ if(url.includes('/storage/v1/object/sign/'))return ok({signedURL:'/object/sign/'+url.split('/object/sign/')[1]+'?token=t'});
  if(url.endsWith('/999/messages'))return ok({messages:[{id:'wamid.X'}]});
  return ok({error:'inesperado '+url},500);};
 const {acao}=require('../app-locatario/api/acesso.js'),handler=require('../app-locatario/api/acesso.js');
@@ -42,6 +44,15 @@ const tenta=async(b)=>{try{return await acao(b,'1.2.3.4');}catch(e){return {erro
  r=await tenta({acao:'entrar',cpf:'12345678909',senha:'errada123'});assert.equal(r.status,401);assert.match(r.erro,/CPF ou senha incorretos/);
  assert.equal(chamadas.filter(c=>c.url.endsWith('/rpc/app_login_resultado')).at(-1).body.p_ok,false,'erro de senha conta no limite');
  assert.ok(!chamadas.some(c=>c.url.includes('/token')&&c.headers.apikey==='srv-teste'),'login do locatário não usa a chave de serviço');
+ // Arquivos: o banco confere com o login do locatário; só o que é dele ganha link de 5 minutos
+ const tentaArq=async(b,auth)=>{try{return await acao(b,'1.2.3.4',auth);}catch(e){return {erro:e.message,status:e.status};}};
+ r=await tentaArq({acao:'arquivos',itens:[{bucket:'documentos-clientes',path:'meu/cnh/a.jpg'},{bucket:'documentos-clientes',path:'outro/cnh/b.jpg'}]},'Bearer token-do-locatario-123456');
+ assert.equal(r.urls.length,2);assert.match(r.urls[0],/\/storage\/v1\/object\/sign\/documentos-clientes\/meu\/cnh\/a\.jpg\?token=t$/);assert.equal(r.urls[1],null,'arquivo de outro não ganha link');
+ const conf=chamadas.filter(c=>c.url.endsWith('/rpc/app_arquivos_permitidos')).at(-1);assert.equal(conf.headers.Authorization,'Bearer token-do-locatario-123456','confere com o login do locatário');
+ const assin=chamadas.filter(c=>c.url.includes('/object/sign/'));assert.equal(assin.length,1);assert.equal(assin[0].headers.Authorization,'Bearer srv-teste');assert.equal(assin[0].body.expiresIn,300);
+ assert.equal((await tentaArq({acao:'arquivos',itens:[{bucket:'documentos-clientes',path:'meu/a.jpg'}]},undefined)).status,401,'sem login não abre');
+ assert.equal((await tentaArq({acao:'arquivos',itens:[{bucket:'certificados-digitais',path:'meu/a'}]},'Bearer token-do-locatario-123456')).status,400,'pasta fora da lista');
+ assert.equal((await tentaArq({acao:'arquivos',itens:[{bucket:'documentos-clientes',path:'meu/../x'}]},'Bearer token-do-locatario-123456')).status,400);
  // Handler
  const res={writeHead(s){this.s=s;},end(b){this.b=b;}};await handler({method:'GET',headers:{}},res);assert.equal(res.s,405);
  console.log('PASS servidor: app do locatário — código pelo modelo do WhatsApp sem voltar ao navegador, senha cria/troca o login, entrar pelo CPF com limite.');

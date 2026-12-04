@@ -10,7 +10,7 @@ const GRAPH=()=>'https://graph.facebook.com/'+(process.env.WHATSAPP_GRAPH_VERSIO
 const falha=(status,message)=>Object.assign(new Error(message),{status});
 
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
-async function lerJson(req){const partes=[];let n=0;for await(const c of req){n+=c.length;if(n>4096)throw falha(413,'Dados grandes demais.');partes.push(c);}
+async function lerJson(req){const partes=[];let n=0;for await(const c of req){n+=c.length;if(n>32768)throw falha(413,'Dados grandes demais.');partes.push(c);}
  try{return JSON.parse(Buffer.concat(partes).toString('utf8')||'{}');}catch{throw falha(400,'Dados inválidos.');}}
 const ipDe=req=>String(req.headers['x-forwarded-for']||'').split(',')[0].trim().slice(0,64)||null;
 
@@ -43,7 +43,25 @@ const MSG={nao_confere:'Não encontramos um cadastro liberado com esse CPF e ess
  limite:'Muitas tentativas. Espere uma hora e tente de novo, ou fale com a locadora.',sem_celular:'Seu cadastro está sem celular (WhatsApp). Fale com a locadora para atualizar.',
  codigo_errado:'Código errado. Confira o número que chegou no seu WhatsApp.',expirado:'Esse código venceu ou já foi usado. Peça um código novo.'};
 
-async function acao(body,ip){
+// Arquivos (CNH, contratos, termos, CRLV, fotos): o banco confere, com o login do locatário, se cada um é dele;
+// só então o servidor gera links que valem 5 minutos. Nada fica público.
+const BUCKETS=new Set(['documentos-contratuais','documentos-veiculos','documentos-clientes','documentos-locacao','documentos-modelos','substituicoes-frota']);
+async function arquivos(body,autorizacao){
+ if(!/^Bearer [A-Za-z0-9._-]{20,}$/.test(String(autorizacao||'')))throw falha(401,'Entre de novo no app.');
+ const itens=Array.isArray(body?.itens)?body.itens.slice(0,60).map(x=>({bucket:String(x?.bucket||''),path:String(x?.path||'')})):[];
+ if(!itens.length||itens.some(x=>!BUCKETS.has(x.bucket)||!x.path||x.path.length>400||x.path.includes('..')))throw falha(400,'Arquivo inválido.');
+ const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/app_arquivos_permitidos',{method:'POST',headers:{apikey:ANON,Authorization:autorizacao,'Content-Type':'application/json'},body:JSON.stringify({p_itens:itens}),signal:AbortSignal.timeout(15000)});
+ if(r.status===401||r.status===403)throw falha(401,'Entre de novo no app.');
+ if(!r.ok)throw falha(503,'Não foi possível abrir os arquivos agora.');
+ const ok=await r.json();const h=servico();const urls=[];
+ for(let i=0;i<itens.length;i++){if(ok[i]!==true){urls.push(null);continue;}
+  const caminho=itens[i].path.split('/').map(encodeURIComponent).join('/');
+  const s=await fetch(SUPABASE_URL+'/storage/v1/object/sign/'+itens[i].bucket+'/'+caminho,{method:'POST',headers:h,body:JSON.stringify({expiresIn:300}),signal:AbortSignal.timeout(15000)});
+  const j=s.ok?await s.json().catch(()=>null):null;urls.push(j?.signedURL?SUPABASE_URL+'/storage/v1'+j.signedURL:null);}
+ return {ok:true,urls};}
+
+async function acao(body,ip,autorizacao){
+ if(body?.acao==='arquivos')return arquivos(body,autorizacao);
  const cpf=String(body?.cpf||'').replace(/\D/g,'');if(cpf.length!==11)throw falha(400,'Informe os 11 números do CPF.');
  if(body.acao==='codigo'){
   if(!nascimentoValido(body.nascimento))throw falha(400,'Informe a data de nascimento.');
@@ -74,6 +92,6 @@ async function acao(body,ip){
 
 module.exports=async function handler(req,res){
  if(req.method!=='POST')return json(res,405,{error:'Método não permitido.'});
- try{return json(res,200,await acao(await lerJson(req),ipDe(req)));}
+ try{return json(res,200,await acao(await lerJson(req),ipDe(req),req.headers.authorization));}
  catch(e){return json(res,e.status||500,{error:e.status?e.message:'Erro inesperado. Tente de novo.'});}};
 module.exports.acao=acao;

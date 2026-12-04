@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <title>Alquiler · Minha locação</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/app.css?v=20261204">
+<link rel="stylesheet" href="/app.css?v=20261204-abas">
 </head>
 <body>
 <header class="topo"><div class="marca">Alquiler</div><button id="sair" class="link" type="button" hidden>Sair</button></header>
@@ -53,24 +53,35 @@
   <button class="link" type="button" data-ir="t-cpf">Não chegou? Pedir outro código</button>
  </section>
 
- <!-- Início -->
+ <!-- Logado: 4 abas, barra embaixo -->
  <section id="t-inicio" hidden>
   <p class="ola" id="ola"></p>
-  <div class="cartao destaque">
-   <span class="rotulo">Em aberto até hoje</span>
-   <strong class="valor" id="vencido">—</strong>
-   <span class="rotulo" id="proximo"></span>
+  <div id="aba-perfil" class="aba" hidden>
+   <div class="cartao" id="c-veiculo" hidden></div>
+   <div class="cartao"><h2>Meus dados</h2><dl class="dados" id="perfil-dados"><dd class="sub">Carregando…</dd></dl></div>
+   <p class="sub centro">Algum dado errado? Fale com a locadora para corrigir.</p>
   </div>
-  <div class="cartao" id="c-veiculo" hidden></div>
-  <div class="cartao" id="c-caucao" hidden></div>
-  <div class="cartao">
-   <h2>O que falta pagar</h2>
-   <ul class="itens" id="itens"></ul>
+  <div id="aba-financeiro" class="aba" hidden>
+   <div class="cartao destaque">
+    <span class="rotulo">Em aberto até hoje</span>
+    <strong class="valor" id="vencido">—</strong>
+    <span class="rotulo" id="proximo"></span>
+   </div>
+   <div class="cartao" id="c-caucao" hidden></div>
+   <div class="cartao"><h2>A pagar</h2><ul class="itens" id="itens"></ul></div>
+   <div class="cartao"><h2>Já pago</h2><ul class="itens" id="pagos"><li class="vazio">Carregando…</li></ul></div>
   </div>
-  <p class="sub centro">Dúvidas sobre os valores? Fale com a locadora.</p>
+  <div id="aba-documentos" class="aba" hidden><div id="docs"><p class="sub centro">Carregando…</p></div></div>
+  <div id="aba-historico" class="aba" hidden><div id="hist"><p class="sub centro">Carregando…</p></div></div>
  </section>
  <p id="carregando" class="sub centro">Carregando…</p>
 </main>
-<script type="module" src="/app.js?v=20261204"></script>
+<nav class="abas" id="abas" hidden aria-label="Áreas do app">
+ <button type="button" data-aba="perfil"><span aria-hidden="true">👤</span>Perfil</button>
+ <button type="button" data-aba="financeiro"><span aria-hidden="true">💰</span>Financeiro</button>
+ <button type="button" data-aba="documentos"><span aria-hidden="true">📄</span>Documentos</button>
+ <button type="button" data-aba="historico"><span aria-hidden="true">🕘</span>Histórico</button>
+</nav>
+<script type="module" src="/app.js?v=20261204-abas"></script>
 </body>
 </html>

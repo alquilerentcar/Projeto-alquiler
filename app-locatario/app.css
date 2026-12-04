@@ -30,3 +30,28 @@ input:focus{outline:3px solid #a9bcf5;border-color:var(--azul)}
 .itens .dir{text-align:right;align-items:flex-end;flex:none}
 .itens li.vencido .dir strong{color:var(--erro)}
 .itens .vazio{color:var(--suave)}
+/* Barra de baixo e abas */
+body.logado main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.abas{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--cartao);border-top:1px solid var(--linha);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+.abas button{font:inherit;font-size:.78rem;background:none;border:0;color:var(--suave);padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.abas button span{font-size:1.3rem;line-height:1}
+.abas button.ativa{color:var(--azul);font-weight:700}
+@media (prefers-color-scheme:dark){.abas button.ativa{color:#a9bcf5}}
+@media (min-width:600px){.abas{max-width:520px;margin:0 auto;border:1px solid var(--linha);border-bottom:0;border-radius:14px 14px 0 0}}
+.secundario{font:inherit;font-weight:600;padding:8px 14px;border:1px solid var(--azul);border-radius:10px;background:transparent;color:var(--azul);cursor:pointer;flex:none}
+.secundario:disabled{opacity:.6}
+@media (prefers-color-scheme:dark){.secundario{color:#a9bcf5;border-color:#a9bcf5}}
+.dados{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0}
+.dados dt{color:var(--suave);font-size:.9rem}.dados dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.docs{list-style:none;margin:0;padding:0}
+.docs li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linha)}
+.docs li:first-child{border-top:0}.docs li div{display:flex;flex-direction:column;min-width:0}
+.docs .vazio,.itens .pago .sub{color:var(--suave)}
+.itens li.pago .dir strong{color:var(--ok)}
+.linha-tempo{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--linha)}
+.linha-tempo li{position:relative;display:flex;flex-direction:column;gap:4px;padding:0 0 16px 12px}
+.linha-tempo li::before{content:"";position:absolute;left:-21px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--azul)}
+.linha-tempo li.troca::before{background:#f0b35a}
+.linha-tempo .secundario{align-self:flex-start;margin-top:4px}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-top:6px}
+.fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:var(--linha)}

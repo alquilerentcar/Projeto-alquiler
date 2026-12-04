@@ -55,3 +55,4 @@ body.logado main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .linha-tempo .secundario{align-self:flex-start;margin-top:4px}
 .fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-top:6px}
 .fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:var(--linha)}
+.abas[hidden]{display:none}

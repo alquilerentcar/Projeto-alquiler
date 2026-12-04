@@ -32,7 +32,7 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
    if(u.pathname.startsWith('/arquivo/'))return r.fulfill({contentType:u.pathname.endsWith('.jpg')?'image/png':'application/pdf',body:u.pathname.endsWith('.jpg')?pixel:'%PDF-1.4'});
    const f=path.join(dir,u.pathname==='/'?'index.html':u.pathname.slice(1));if(!fs.existsSync(f))return r.fulfill({status:404,body:''});
    return r.fulfill({contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json'}[path.extname(f)]||'text/plain',body:fs.readFileSync(f)});});
-  await page.goto('https://app.test/');await page.locator('#t-entrar').waitFor();
+  await page.goto('https://app.test/');await page.locator('#t-entrar').waitFor();assert.equal(await page.locator('#abas').isVisible(),false,'barra de baixo só depois do login');
   // Primeiro acesso
   await page.getByRole('button',{name:'Primeiro acesso ou esqueci a senha'}).click();
   await page.locator('#f-cpf [name=cpf]').fill('12345678909');assert.equal(await page.locator('#f-cpf [name=cpf]').inputValue(),'123.456.789-09','CPF formatado');

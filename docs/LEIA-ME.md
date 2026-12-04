@@ -1,3 +1,5 @@
+> Documento histórico. Para a arquitetura e ativação atuais, consulte [MELHORIAS-20261203.md](MELHORIAS-20261203.md).
+
 # BG SYS · Módulo Locação
 
 Sistema multiempresa desenvolvido pela BG Soluções Tecnológicas. O módulo atual administra clientes, fornecedores, veículos, locações, contratos, documentos e o financeiro da locadora.

@@ -19,7 +19,7 @@ const seed=()=>{
   if(name==='oficina_vistorias_resumo'){const r={};for(const v of (window.vist||[]))(r[v.manutencao_id]??={})[v.tipo]=true;return {data:r,error:null};}
   if(name==='oficina_vistorias')return {data:(window.vist||[]).filter(v=>v.manutencao_id===args.p_manutencao),error:null};
   if(name==='oficina_vistoria_salvar'){window.vist=(window.vist||[]).filter(v=>!(v.manutencao_id===args.p_manutencao&&v.tipo===args.p_tipo));const v={manutencao_id:args.p_manutencao,tipo:args.p_tipo,...args.p_dados,km:Number(String(args.p_dados.km).replace(/\D/g,'')),criado_em:'2026-11-23T12:00:00Z'};window.vist.push(v);return {data:v,error:null};}
-  if(name==='oficina_painel')return {data:{rateio:{corretiva:50,preventiva:0},analista:true,produtos,servicos,manutencoes,frota_em_manutencao:[{periodo_id:'x',carro_id:'c2',placa:'QZF4G04',veiculo:'VW TERA',desde:'2026-11-12T10:00:00Z',empresa:'ALQUILER'}]},error:null};
+  if(name==='oficina_painel'||name==='oficina_painel_secao')return {data:{rateio:{corretiva:50,preventiva:0},analista:true,produtos,servicos,manutencoes,frota_em_manutencao:[{periodo_id:'x',carro_id:'c2',placa:'QZF4G04',veiculo:'VW TERA',desde:'2026-11-12T10:00:00Z',empresa:'ALQUILER'}]},error:null};
   if(name==='oficina_produto_buscar')return {data:produtos.find(p=>p.codigo_barras===args.p_codigo)||null,error:null};
   if(name==='oficina_produto_salvar'){const p={id:'novo'+produtos.length,saldo:0,custo_medio:0,ativo:true,...args.p_dados};produtos.push(p);return {data:p,error:null};}
   if(name==='oficina_entrada')return {data:args.p_itens.map(i=>({descricao:produtos.find(p=>p.id===i.produto_id).descricao,quantidade:i.quantidade,saldo:i.quantidade})),error:null};
@@ -49,7 +49,8 @@ const seed=()=>{
   if(name==='oficina_orcamento')return {data:orc(),error:null};
   if(name==='oficina_responsaveis_sugeridos')return {data:[{cliente_id:'cl1',nome:'LOCATÁRIO FICTÍCIO',atual:true},{cliente_id:'cl2',nome:'LOCATÁRIO ANTERIOR',atual:false}],error:null};
   if(name==='oficina_servico_lancar')return {data:{id:'sv'},error:null};
-  if(name==='oficina_cobrar_locatario'){cobrada=true;return {data:{debito_id:'d1',valor:75,locatario:'LOCATÁRIO FICTÍCIO'},error:null};}
+  if(name==='oficina_locacoes_cobranca')return {data:[{id:'loc1',placa:'QZA3C46',inicio:'2026-11-01',status:'Ativa',compativel:true}],error:null};
+  if(name==='oficina_cobrar_vinculada'){cobrada=true;return {data:{debito_id:'d1',valor:75,locatario:'LOCATÁRIO FICTÍCIO'},error:null};}
   if(name==='oficina_servico_salvar'){servicos.push({id:'s2',...args.p_dados});return {data:{id:'s2'},error:null};}
   if(name==='oficina_movimentos_lista')return {data:[{tipo:'entrada',quantidade:4,saldo_depois:4,criado_em:'2026-11-10T12:00:00Z',documento:'NF 1234'},{tipo:'saida',quantidade:-1,saldo_depois:3,placa:'XAA1A11',manutencao:1,natureza:'corretiva',responsavel:'ANA',criado_em:'2026-11-11T12:00:00Z'},{tipo:'saida',quantidade:-1,saldo_depois:2,placa:'YBB2B22',manutencao:2,natureza:'preventiva',criado_em:'2026-11-12T12:00:00Z'},{tipo:'saida',quantidade:-1,saldo_depois:1,placa:'ZCC3C33',manutencao:3,natureza:'corretiva',criado_em:'2026-11-13T12:00:00Z'}],error:null};
   if(name==='oficina_saida_avulsa')return {data:args.p_itens.map(i=>({descricao:produtos.find(p=>p.id===i.produto_id).descricao,quantidade:i.quantidade})),error:null};
@@ -205,9 +206,13 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   assert.equal(await dlg.locator('button',{hasText:'Lançar serviço'}).count(),0,'enviado não aceita lançamentos');
   page.once('dialog',d=>d.accept());await dlg.locator('button',{hasText:'Aprovar orçamento'}).click();await dlg.locator('.ofi-badge.aprovado').waitFor();
   assert.equal(await dlg.getByLabel('Parcelas diárias').inputValue(),'2');await dlg.getByLabel('Parcelas diárias').fill('5');assert.match(await dlg.innerText(),/5 × R\$\s15,00 por dia/);
-  page.once('dialog',d=>{assert.match(d.message(),/Lançar R\$\s75,00 para LOCATÁRIO FICTÍCIO em 5 parcela\(s\) diária\(s\)/);d.accept();});
-  await dlg.locator('button',{hasText:'Lançar na locação do locatário'}).click();await page.waitForFunction(()=>/lançados na locação de LOCATÁRIO FICTÍCIO em 5 parcela/.test(document.querySelector('#oficina .flow-note').textContent));
-  const cobArgs=await page.evaluate(()=>window.calls.find(c=>c.name==='oficina_cobrar_locatario').args);assert.equal(cobArgs.p_parcelas,5);assert.match(cobArgs.p_primeiro,/^\d{4}-\d{2}-\d{2}$/);
+  // Valor da parcela: menor que o mínimo trava; maior vira juros.
+  const vpar=dlg.getByLabel('Valor da parcela');assert.equal(await vpar.getAttribute('placeholder'),'15,00');
+  await vpar.fill('14');assert.match(await dlg.innerText(),/não cobre R\$\s75,00\. A parcela mínima é R\$\s15,00/);assert.equal(await dlg.locator('button',{hasText:'Lançar na locação do locatário'}).isDisabled(),true);
+  await vpar.fill('16');assert.match(await dlg.innerText(),/5 × R\$\s16,00 = R\$\s80,00 \(R\$\s75,00 da manutenção \+ R\$\s5,00 de juros\)/);
+  page.once('dialog',d=>{assert.match(d.message(),/Lançar R\$\s80,00 para LOCATÁRIO FICTÍCIO em 5 parcela\(s\) diária\(s\) de R\$\s16,00 \(inclui R\$\s5,00 de juros\)/);d.accept();});
+  await dlg.locator('button',{hasText:'Lançar na locação do locatário'}).click();await page.getByRole('button',{name:'Confirmar vínculo e continuar',exact:true}).click();await page.waitForFunction(()=>/lançados na locação de LOCATÁRIO FICTÍCIO em 5 parcela/.test(document.querySelector('#oficina .flow-note').textContent));
+  const cobArgs=await page.evaluate(()=>window.calls.find(c=>c.name==='oficina_cobrar_vinculada').args);assert.equal(cobArgs.p_parcelas,5);assert.equal(cobArgs.p_valor_parcela,16);assert.equal(cobArgs.p_locacao,'loc1');assert.equal(cobArgs.p_sem_locacao,false);assert.match(cobArgs.p_primeiro,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(await dlg.locator('button',{hasText:'Lançar na locação'}).count(),0,'depois de cobrar, some');
   assert.deepEqual(page.errors,[]);
 

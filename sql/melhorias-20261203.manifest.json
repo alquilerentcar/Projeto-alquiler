@@ -1,0 +1,14 @@
+{
+  "versao": "2026-12-03",
+  "observacao": "Somente as migrações desta revisão; não comprova aplicação na produção.",
+  "migracoes": [
+    {
+      "arquivo": "sql/20261203_01_oficina_vinculo.sql",
+      "sha256": "a18f43695ae8d35432eab01bcd40ac0785e5ddca4934365ea5fcd449708cde93"
+    },
+    {
+      "arquivo": "sql/20261203_04_oficina_painel.sql",
+      "sha256": "b6d545a084c9be20c25e39940d3926fa47dab7851466a4eb884b069ca4562c1f"
+    }
+  ]
+}

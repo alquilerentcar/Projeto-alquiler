@@ -1,3 +1,5 @@
+> Documento histórico. Para a arquitetura e ativação atuais, consulte [MELHORIAS-20261203.md](MELHORIAS-20261203.md).
+
 # Atualização — editor, subabas e contratos sincronizados
 
 Aplicar etapa3_editor.sql depois de etapa3_modelos.sql. Reiniciar o servidor para registrar os novos scripts e o visualizador PDF local.

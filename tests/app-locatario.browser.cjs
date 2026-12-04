@@ -42,7 +42,7 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.locator('#t-senha').waitFor();assert.match(await page.locator('#senha-sub').innerText(),/Ana, mandamos um código para o WhatsApp terminado em 0000/);
   await page.getByLabel('Código do WhatsApp').fill('111111');await page.getByLabel('Nova senha').fill('senha1234');await page.getByLabel('Repita a senha').fill('senha9999');
   await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'não são iguais'}).waitFor();
-  await page.getByLabel('Repita a senha').fill('senha1234');await page.locator('#f-senha .erro:empty').waitFor({state:'attached'});await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'Restam 4'}).waitFor();
+  await page.getByLabel('Repita a senha').fill('senha1234');await page.locator('#f-senha .erro:empty').waitFor({state:'attached'});await page.locator('#f-senha button[type=submit]:not([disabled])').waitFor();assert.equal(await page.getByLabel('Repita a senha').inputValue(),'senha1234');await page.waitForTimeout(400);await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'Restam 4'}).waitFor();
   await page.getByLabel('Código do WhatsApp').fill('482913');await page.getByRole('button',{name:'Salvar senha e entrar'}).click();
   await page.locator('#t-inicio').waitFor();
   assert.deepEqual(api.find(b=>b.acao==='senha'&&b.codigo==='482913'),{acao:'senha',cpf:'123.456.789-09',codigo:'482913',senha:'senha1234'});

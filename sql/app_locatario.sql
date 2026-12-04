@@ -39,20 +39,21 @@ create or replace function public.app_locatarios_lista(p_empresa uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if auth.uid() is null or not coalesce(public.acesso_modulo(p_empresa,'locacao'),false) then raise exception using errcode='42501',message='Sem permissão.'; end if;
- return coalesce((select jsonb_agg(to_jsonb(q) order by q.liberado desc,q.nome) from (
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.liberado desc,q.com_carro desc,q.nome) from (
   with ativos as (
    select l.cliente_id,v.placa from public.locacoes l join public.carros v on v.id=l.carro_id where l.empresa_id=p_empresa and l.status='Ativa'
    union all select p.cliente_id,v.placa from public.frota_periodos p join public.carros v on v.id=p.carro_id where p.empresa_id=p_empresa and p.tipo='locacao' and p.fim is null and p.cliente_id is not null
    union all select f.cliente_id,v.placa from public.frota_levantamento f join public.carros v on v.id=f.carro_id where f.empresa_id=p_empresa and f.ativo and f.cliente_id is not null
   )
   select c.id cliente_id,c.nome_completo nome,c.contato_1_numero celular,
-   (select string_agg(distinct a.placa,' · ') from ativos a where a.cliente_id=c.id) placas,
+   (select string_agg(distinct a.placa,' · ') from ativos a where a.cliente_id=c.id) placas,exists(select 1 from ativos a where a.cliente_id=c.id) com_carro,
    coalesce(x.liberado,false) liberado,x.liberado_em,(x.auth_user_id is not null) vinculado,x.senha_criada_em,x.ultimo_acesso_em,
    array_remove(array[case when length(regexp_replace(coalesce(c.cpf,''),'\D','','g'))<>11 then 'CPF' end,
     case when c.data_nascimento is null then 'data de nascimento' end,
     case when length(regexp_replace(coalesce(c.contato_1_numero,''),'\D','','g'))<10 then 'celular' end],null) faltando
   from public.clientes c left join public.locatario_app_acessos x on x.empresa_id=p_empresa and x.cliente_id=c.id
-  where c.empresa_id=p_empresa and (x.cliente_id is not null or exists(select 1 from ativos a where a.cliente_id=c.id))
+  -- Todos os locatários da empresa (também os antigos, sem carro agora).
+  where c.empresa_id=p_empresa and coalesce(to_jsonb(c)->>'tipo_pessoa','PF')<>'PJ'
  ) q),'[]'::jsonb);
 end $$;
 revoke all on function public.app_locatarios_lista(uuid) from public,anon;

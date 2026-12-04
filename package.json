@@ -24,5 +24,8 @@
     "playwright": "^1.63.0",
     "prettier": "^3.9.10",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "nodemailer": "^6.10.1"
   }
 }

@@ -1,9 +1,22 @@
-// Envio do CRLV por e-mail (Brevo). Usado pelo envio manual, pela fila automática (sessão do usuário) e pela rotina diária (chave de serviço).
+// Envio do CRLV por e-mail (Gmail da empresa ou Brevo). Usado pelo envio manual, pela fila automática (sessão do usuário) e pela rotina diária (chave de serviço).
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const emailValido=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e||'').trim());
 const MOTIVO={locacao:'Entrega do veículo (locação)',ocupacao:'Entrega do veículo',substituicao:'Substituição de veículo'};
 
-function configurado(){return Boolean(process.env.BREVO_API_KEY&&process.env.EMAIL_REMETENTE);}
+// Gmail da empresa (senha de app do Google): GMAIL_USER + GMAIL_APP_PASSWORD. Sem eles, usa o Brevo (BREVO_API_KEY + EMAIL_REMETENTE).
+const gmailConfigurado=()=>Boolean(process.env.GMAIL_USER&&process.env.GMAIL_APP_PASSWORD);
+function configurado(){return gmailConfigurado()||Boolean(process.env.BREVO_API_KEY&&process.env.EMAIL_REMETENTE);}
+function provedor(){return gmailConfigurado()?'gmail':(process.env.BREVO_API_KEY&&process.env.EMAIL_REMETENTE?'brevo':null);}
+let transporte=null;
+async function enviarGmail({para,nome,assunto,html,anexos,remetenteNome,responderPara}){
+ if(!transporte)transporte=require('nodemailer').createTransport({host:'smtp.gmail.com',port:465,secure:true,
+  auth:{user:process.env.GMAIL_USER.trim(),pass:String(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g,'')},connectionTimeout:20000,socketTimeout:30000});
+ const limpo=t=>String(t||'').replace(/[\r\n"<>]/g,' ').trim().slice(0,120);
+ try{await transporte.sendMail({from:{name:limpo(remetenteNome)||'Grupo Alquiler',address:process.env.GMAIL_USER.trim()},to:{name:limpo(nome),address:String(para).trim()},
+  ...(responderPara&&emailValido(responderPara)?{replyTo:String(responderPara).trim()}:{}),subject:String(assunto||'').slice(0,200),html,
+  attachments:(anexos||[]).map(a=>({filename:a.name,content:Buffer.from(a.content,'base64')}))});}
+ catch(e){transporte=null;console.error('gmail',e.code,e.responseCode,String(e.message||'').slice(0,200));
+  throw Object.assign(new Error(e.responseCode===535||e.code==='EAUTH'?'O Gmail recusou o login. Confira GMAIL_USER e a senha de app (GMAIL_APP_PASSWORD) na Vercel.':'O Gmail não conseguiu enviar agora. Tente de novo em instantes.'),{status:502});}}
 
 // headers: {apikey, Authorization} de quem está pedindo (usuário ou serviço).
 async function baixar(supabaseUrl,headers,path){
@@ -11,6 +24,7 @@ async function baixar(supabaseUrl,headers,path){
  if(!r.ok)throw Object.assign(new Error('Não foi possível ler o arquivo do CRLV.'),{status:502});return Buffer.from(await r.arrayBuffer());}
 
 async function enviar({para,nome,assunto,html,anexos,remetenteNome,responderPara}){
+ if(gmailConfigurado())return enviarGmail({para,nome,assunto,html,anexos,remetenteNome,responderPara});
  const r=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':process.env.BREVO_API_KEY,'Content-Type':'application/json',accept:'application/json'},signal:AbortSignal.timeout(30000),
   body:JSON.stringify({sender:{email:process.env.EMAIL_REMETENTE,name:remetenteNome||'Grupo Alquiler'},to:[{email:para,name:nome}],...(responderPara&&emailValido(responderPara)?{replyTo:{email:responderPara}}:{}),subject:assunto,htmlContent:html,attachment:anexos})});
  if(!r.ok){const t=await r.text().catch(()=>'');console.error('brevo',r.status,t.slice(0,300));throw Object.assign(new Error('O serviço de e-mail recusou o envio. Confira o remetente cadastrado no Brevo.'),{status:502});}}
@@ -34,4 +48,4 @@ async function processarFila({supabaseUrl,headers,itens,empresas,resultado}){
  }
  return enviados;
 }
-module.exports={configurado,baixar,enviar,corpo,nomeArquivo,processarFila,emailValido};
+module.exports={provedor,configurado,baixar,enviar,corpo,nomeArquivo,processarFila,emailValido};

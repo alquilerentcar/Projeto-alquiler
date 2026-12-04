@@ -25,7 +25,7 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.route('https://esm.sh/**',r=>r.fulfill({contentType:'text/javascript',body:supaMock}));
   await page.context().route('https://app.test/**',async r=>{const u=new URL(r.request().url());
    if(u.pathname==='/api/acesso'){const b=JSON.parse(r.request().postData());api.push(b);
-    if(b.acao==='codigo')return r.fulfill({json:b.nascimento==='1990-05-20'?{ok:true,final:'0000',nome:'Ana',ja_tem_senha:false}:{error:'Não encontramos um cadastro liberado com esse CPF e essa data de nascimento.'},status:b.nascimento==='1990-05-20'?200:400});
+    if(b.acao==='codigo')return r.fulfill({json:b.nascimento==='1990-05-20'?{ok:true,final:'0000',email:'an***@exemplo.test',nome:'Ana',ja_tem_senha:false}:{error:'Não encontramos um cadastro liberado com esse CPF e essa data de nascimento.'},status:b.nascimento==='1990-05-20'?200:400});
     if(b.acao==='senha')return r.fulfill({json:b.codigo==='482913'?{ok:true,sessao:{access_token:'at',refresh_token:'rt'}}:{error:'Código errado. Confira o número que chegou no seu WhatsApp. Restam 4 tentativa(s).'},status:b.codigo==='482913'?200:400});
     if(b.acao==='arquivos'){assert.match(r.request().headers().authorization,/^Bearer at/);return r.fulfill({json:{ok:true,urls:b.itens.map(i=>'https://app.test/arquivo/'+i.path.replace(/\//g,'_'))}});}
     if(b.acao==='entrar')return r.fulfill({json:b.senha==='senha1234'?{ok:true,sessao:{access_token:'at2',refresh_token:'rt2'}}:{error:'CPF ou senha incorretos.'},status:b.senha==='senha1234'?200:401});}
@@ -36,14 +36,14 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // Primeiro acesso
   await page.getByRole('button',{name:'Primeiro acesso ou esqueci a senha'}).click();
   await page.locator('#f-cpf [name=cpf]').fill('12345678909');assert.equal(await page.locator('#f-cpf [name=cpf]').inputValue(),'123.456.789-09','CPF formatado');
-  await page.locator('#f-cpf [name=nascimento]').fill('1990-05-21');await page.getByRole('button',{name:'Receber código no WhatsApp'}).click();
+  await page.locator('#f-cpf [name=nascimento]').fill('1990-05-21');await page.getByRole('button',{name:'Receber código'}).click();
   await page.locator('#f-cpf .erro',{hasText:'Não encontramos'}).waitFor();
-  await page.locator('#f-cpf [name=nascimento]').fill('1990-05-20');await page.getByRole('button',{name:'Receber código no WhatsApp'}).click();
-  await page.locator('#t-senha').waitFor();assert.match(await page.locator('#senha-sub').innerText(),/Ana, mandamos um código para o WhatsApp terminado em 0000/);
-  await page.getByLabel('Código do WhatsApp').fill('111111');await page.getByLabel('Nova senha').fill('senha1234');await page.getByLabel('Repita a senha').fill('senha9999');
+  await page.locator('#f-cpf [name=nascimento]').fill('1990-05-20');await page.getByRole('button',{name:'Receber código'}).click();
+  await page.locator('#t-senha').waitFor();assert.match(await page.locator('#senha-sub').innerText(),/Ana, mandamos um código para o WhatsApp terminado em 0000 e para o e-mail an\*\*\*@exemplo\.test/);
+  await page.getByLabel('Código recebido').fill('111111');await page.getByLabel('Nova senha').fill('senha1234');await page.getByLabel('Repita a senha').fill('senha9999');
   await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'não são iguais'}).waitFor();
   await page.getByLabel('Repita a senha').fill('senha1234');await page.locator('#f-senha .erro:empty').waitFor({state:'attached'});await page.locator('#f-senha button[type=submit]:not([disabled])').waitFor();assert.equal(await page.getByLabel('Repita a senha').inputValue(),'senha1234');await page.waitForTimeout(400);await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'Restam 4'}).waitFor();
-  await page.getByLabel('Código do WhatsApp').fill('482913');await page.getByRole('button',{name:'Salvar senha e entrar'}).click();
+  await page.getByLabel('Código recebido').fill('482913');await page.getByRole('button',{name:'Salvar senha e entrar'}).click();
   await page.locator('#t-inicio').waitFor();
   assert.deepEqual(api.find(b=>b.acao==='senha'&&b.codigo==='482913'),{acao:'senha',cpf:'123.456.789-09',codigo:'482913',senha:'senha1234'});
   // Financeiro (aba inicial)

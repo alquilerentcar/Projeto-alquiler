@@ -320,7 +320,7 @@ async function handler(request,response) {
   // Envia o CRLV do veículo ao locatário por e-mail (Brevo), na hora. Lê tudo com a sessão do usuário (respeita as permissões).
   if(route==='/api/email-documentos'&&request.method==='POST') {
     const crlv=require('./crlv-envio.cjs');
-    if(!crlv.configurado())return json(response,503,{error:'Envio de e-mail ainda não configurado. Cadastre BREVO_API_KEY e EMAIL_REMETENTE na Vercel.'});
+    if(!crlv.configurado())return json(response,503,{error:'Envio de e-mail ainda não configurado. Cadastre GMAIL_USER e GMAIL_APP_PASSWORD (senha de app do Google) na Vercel.'});
     try{
       const body=await readJson(request,8192),empresa=request.headers['x-empresa-id'],headers={apikey:supabaseKey,Authorization:request.headers.authorization||''};
       const uuid=/^[0-9a-f-]{36}$/i;const docs=Array.isArray(body?.documentos)?body.documentos.filter(x=>uuid.test(x)).slice(0,10):[];
@@ -340,6 +340,19 @@ async function handler(request,response) {
       await fetch(supabaseUrl+'/rest/v1/rpc/carro_documento_envio_registrar',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_empresa:empresa,p_carro:body.carro_id,p_cliente:body.cliente_id,p_email:email,p_documentos:lista.map(d=>d.id),p_motivo:motivo||null})}).catch(()=>{});
       return json(response,200,{enviado:true,email,documentos:lista.length});
     }catch(error){return json(response,error.status||500,{error:error.message||'Falha ao enviar o e-mail.'});}
+  }
+  // E-mail de teste (administrador): confere se o Gmail da empresa está enviando.
+  if(route==='/api/email-teste'&&request.method==='POST') {
+    const crlv=require('./crlv-envio.cjs');
+    try{const empresa=request.headers['x-empresa-id'];
+      if(!await rpcUser(request,'acesso_admin_empresa',{p_empresa:empresa}))throw Object.assign(new Error('Somente o administrador da empresa.'),{status:403});
+      if(!crlv.configurado())return json(response,503,{error:'Envio de e-mail ainda não configurado. Cadastre GMAIL_USER e GMAIL_APP_PASSWORD na Vercel.'});
+      const body=await readJson(request,2048),para=String(body?.para||'').trim().toLowerCase();
+      if(!crlv.emailValido(para))throw Object.assign(new Error('Informe um e-mail válido para receber o teste.'),{status:400});
+      const quando=new Date().toLocaleString('pt-BR',{timeZone:'America/Manaus'});
+      await crlv.enviar({para,nome:'',assunto:'Teste de e-mail do sistema · Grupo Alquiler',html:`<div style="font-family:Arial,sans-serif;font-size:14px;color:#17243b"><p>Este é um e-mail de teste do sistema do Grupo Alquiler.</p><p>Se você recebeu, o envio de e-mails está funcionando.</p><p style="color:#5b6577">Enviado em ${quando}.</p></div>`,anexos:[],remetenteNome:'Grupo Alquiler'});
+      return json(response,200,{enviado:true,para,provedor:crlv.provedor()});}
+    catch(error){return json(response,error.status||500,{error:error.status?error.message:'Falha ao enviar o e-mail de teste.'});}
   }
   // Fila automática do CRLV (locação ativada, ocupação iniciada, carro trocado): chamada pelas telas, com a sessão do usuário.
   if(route==='/api/email-crlv-fila'&&request.method==='POST') {

@@ -48,7 +48,7 @@ const E=id(1),ADM=id(2),FUNC=id(3),CLI=id(10),CLI2=id(11),CLI3=id(12),LOGIN=id(5
  assert.equal((await srv("select app_codigo_pedir('12345678909','1990-05-21','1.1.1.1') r")).r.situacao,'nao_confere','nascimento errado');
  assert.equal((await srv("select app_codigo_pedir('98765432100','1990-05-20','1.1.1.1') r")).r.situacao,'nao_confere','não liberado');
  let p=(await srv("select app_codigo_pedir('123.456.789-09','1990-05-20','1.1.1.1') r")).r;
- assert.equal(p.situacao,'enviar');assert.match(p.codigo,/^\d{6}$/);assert.equal(p.telefone,'5592999990000');assert.equal(p.telefone_final,'0000');assert.equal(p.primeiro_nome,'Ana');assert.equal(p.ja_tem_senha,false);
+ assert.equal(p.situacao,'enviar');assert.match(p.codigo,/^\d{6}$/);assert.equal(p.telefone,'5592999990000');assert.equal(p.email,null,'sem e-mail no cadastro');assert.equal(p.telefone_final,'0000');assert.equal(p.primeiro_nome,'Ana');assert.equal(p.ja_tem_senha,false);
  assert.notEqual((await db.query('select codigo_hash from locatario_app_codigos')).rows[0].codigo_hash,p.codigo,'código não fica guardado como texto');
  const errado=p.codigo==='000000'?'111111':'000000';
  let c=(await srv("select app_codigo_conferir('12345678909',$1,'1.1.1.1') r",[errado])).r;assert.equal(c.situacao,'codigo_errado');assert.equal(c.restam,4);

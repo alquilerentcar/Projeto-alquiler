@@ -4,7 +4,7 @@
   "migracoes": [
     {
       "arquivo": "sql/20261203_01_oficina_vinculo.sql",
-      "sha256": "da3f786c9a3e1e7674528260a82e6cb8d16d31ed366833b9f0541add242a05c5"
+      "sha256": "a18f43695ae8d35432eab01bcd40ac0785e5ddca4934365ea5fcd449708cde93"
     },
     {
       "arquivo": "sql/20261203_04_oficina_painel.sql",

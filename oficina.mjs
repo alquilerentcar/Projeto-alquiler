@@ -747,9 +747,23 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    // Fila: a primeira parcela entra depois da última parcela em aberto do locatário (fora o caução).
    const fila=el('p',null,'section-note');let filaIni=null;
    rpc('oficina_fila_inicio',{p_empresa:company.id,p_manutencao:m.id}).then(f=>{filaIni=f.inicio;pri.value=f.inicio;fila.textContent=f.ultimo_vencimento?`Entra na fila: ${o.responsavel.nome} já tem parcelas até ${f.ultimo_vencimento.split('-').reverse().join('/')} (${f.ultima_descricao}). A primeira parcela fica para ${f.inicio.split('-').reverse().join('/')}.`:'Sem outras parcelas em aberto: começa junto com a diária.';}).catch(()=>{});
-   const calc=()=>{const n=Math.max(1,Math.min(120,Number(par.value)||1));prev.textContent=`${n} × ${brl(Number(o.totais.locatario)/n)} por dia, junto com a diária e o caução.`;};par.oninput=calc;calc();c.append(prev,cob,fila);
-   cob.onclick=async()=>{if(cob.disabled)return;const n=Number(par.value);if(filaIni&&pri.value<filaIni&&!confirm(`A data escolhida fica antes do fim das parcelas que o locatário já tem (fila começa em ${filaIni.split('-').reverse().join('/')}). Vão cair duas parcelas no mesmo dia. Continuar mesmo assim?`))return;if(!confirm(`Lançar ${brl(o.totais.locatario)} para ${o.responsavel.nome} em ${n} parcela(s) diária(s) a partir de ${pri.value.split('-').reverse().join('/')}? Depois disso a manutenção não aceita novas peças nem serviços.`))return;
-    cob.disabled=true;try{const vinculo=await escolherVinculoCobranca(rpc,company.id,m.id);if(!vinculo)return;await acao('oficina_cobrar_vinculada',{p_parcelas:n,p_primeiro:pri.value,...vinculo},`${brl(o.totais.locatario)} lançados na locação de ${o.responsavel.nome} em ${n} parcela(s) diária(s).`);}catch(e){erro.textContent=e.message;}finally{cob.disabled=false;}};
+   // Valor da parcela: vazio = divide o valor certinho; maior = a diferença entra como juros (nunca menor).
+   const vp=campo(c,'Valor da parcela (R$)',input('text'));vp.inputMode='decimal';vp.setAttribute('aria-label','Valor da parcela');c.insertBefore(c.lastChild,pri.parentElement);
+   const totalLoc=Number(o.totais.locatario),centavos=v=>Math.round(v*100);
+   const plano=()=>{const n=Math.max(1,Math.min(120,Math.trunc(Number(par.value))||1)),minimo=Math.ceil(centavos(totalLoc)/n)/100;vp.placeholder=minimo.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+    if(!vp.value.trim())return {n,valor:null,total:totalLoc,juros:0};const v=lerValor(vp.value);
+    if(!Number.isFinite(v)||v<=0)return {n,erro:'Valor da parcela inválido.'};
+    if(v!==Math.round(v*100)/100)return {n,erro:'Use no máximo 2 casas nos centavos.'};
+    const total=centavos(v)*n/100,juros=(centavos(v)*n-centavos(totalLoc))/100;
+    if(juros<0)return {n,erro:`${n} × ${brl(v)} = ${brl(total)} não cobre ${brl(totalLoc)}. A parcela mínima é ${brl(minimo)}.`};
+    if(juros>totalLoc)return {n,erro:'Os juros passam do valor da manutenção. Confira o valor da parcela.'};
+    return {n,valor:v,total,juros};};
+   const calc=()=>{const p=plano();cob.disabled=Boolean(p.erro);prev.className=p.erro?'ofi-erro':'section-note';
+    prev.textContent=p.erro||(p.valor?`${p.n} × ${brl(p.valor)} = ${brl(p.total)}${p.juros>0?` (${brl(totalLoc)} da manutenção + ${brl(p.juros)} de juros)`:''} por dia, junto com a diária e o caução.`:`${p.n} × ${brl(totalLoc/p.n)} por dia, junto com a diária e o caução.`);};
+   par.oninput=calc;vp.oninput=calc;calc();c.append(prev,cob,fila);
+   cob.onclick=async()=>{if(cob.disabled)return;const p=plano();if(p.erro){prev.textContent=p.erro;return;}const n=p.n;if(filaIni&&pri.value<filaIni&&!confirm(`A data escolhida fica antes do fim das parcelas que o locatário já tem (fila começa em ${filaIni.split('-').reverse().join('/')}). Vão cair duas parcelas no mesmo dia. Continuar mesmo assim?`))return;
+    if(!confirm(`Lançar ${brl(p.total)} para ${o.responsavel.nome} em ${n} parcela(s) diária(s)${p.valor?' de '+brl(p.valor):''}${p.juros>0?` (inclui ${brl(p.juros)} de juros)`:''} a partir de ${pri.value.split('-').reverse().join('/')}? Depois disso a manutenção não aceita novas peças nem serviços.`))return;
+    cob.disabled=true;try{const vinculo=await escolherVinculoCobranca(rpc,company.id,m.id);if(!vinculo)return;await acao('oficina_cobrar_vinculada',{p_parcelas:n,p_primeiro:pri.value,...vinculo,...(p.valor?{p_valor_parcela:p.valor}:{})},`${brl(p.total)} lançados na locação de ${o.responsavel.nome} em ${n} parcela(s) diária(s)${p.juros>0?`, com ${brl(p.juros)} de juros`:''}.`);}catch(e){erro.textContent=e.message;}finally{cob.disabled=false;}};
    box.append(el('h3','Cobrança do locatário'),c);}
   dialog.append(acoes);
  }

@@ -19,5 +19,16 @@ await db.exec(`insert into oficina_manutencoes select '${id(41)}',empresa_id,2,c
 await assert.rejects(db.query('select oficina_cobrar_vinculada($1,$2,4,current_date)',[id(1),id(41)]),/Selecione a locação/);assert.equal((await db.query('select count(*) from cliente_debitos')).rows[0].count,1);
 await db.query('select oficina_cobrar_vinculada($1,$2,4,current_date,$3)',[id(1),id(41),id(30)]);
 await assert.rejects(db.query('select oficina_locacoes_cobranca($1,$2)',[id(3),id(40)]),/analista/);const list=(await db.query('select oficina_locacoes_cobranca($1,$2) r',[id(1),id(40)])).rows[0].r;assert(!list.some(x=>x.id===id(32)));await db.exec(`create function oficina_rateio(uuid) returns jsonb language sql as $$select '{"corretiva":50}'::jsonb$$;create function oficina_painel(uuid) returns jsonb language plpgsql as $$begin raise exception 'Painel completo chamado';end$$;`);await db.exec(fs.readFileSync(root+'/sql/20261203_04_oficina_painel.sql','utf8'));const light=(await db.query('select oficina_painel_secao($1,$2) p',[id(1),'clientes'])).rows[0].p;assert.deepEqual(light.produtos,[]);assert.equal(light.analista,true);await assert.rejects(db.query('select oficina_painel_secao($1,$2)',[id(3),'clientes']),/Sem acesso/);await assert.rejects(db.query('select oficina_painel_secao($1,$2)',[id(1),'estoque']),/Painel completo chamado/);
+// Valor da parcela escolhido: 100 em 4 × 26 = 104 (4 de juros); menor que o valor não passa.
+await db.exec(`insert into oficina_manutencoes select '${id(42)}',empresa_id,3,carro_id,placa,responsavel_cliente_id,responsavel_empresa_id,responsavel_nome,entrada_em,null,null,orcamento_status,orcamento_aprovado,null from oficina_manutencoes where id='${id(40)}';`);
+const antes=(await db.query('select count(*)::int n from cliente_debitos')).rows[0].n;
+await assert.rejects(db.query('select oficina_cobrar_vinculada($1,$2,4,current_date,$3,false,24.99)',[id(1),id(42),id(30)]),/não cobrem R\$ 100,00/);
+await assert.rejects(db.query('select oficina_cobrar_vinculada($1,$2,4,current_date,$3,false,25.001)',[id(1),id(42),id(30)]),/inválido/);
+assert.equal((await db.query('select count(*)::int n from cliente_debitos')).rows[0].n,antes,'recusa não grava nada');
+const rj=(await db.query('select oficina_cobrar_vinculada($1,$2,4,current_date,$3,false,26) r',[id(1),id(42),id(30)])).rows[0].r;
+assert.equal(Number(rj.juros),4);assert.equal(Number(rj.total),104);
+const dj=(await db.query("select d.valor_total,d.descricao,d.pedido,(select array_agg(valor::text order by numero) from cliente_debito_parcelas p where p.debito_id=d.id) parcelas from cliente_debitos d where d.id=$1",[rj.debito_id])).rows[0];
+assert.equal(Number(dj.valor_total),104);assert.match(dj.descricao,/juros R\$ 4,00/);assert.equal(Number(dj.pedido.valor_manutencao),100);assert.equal(Number(dj.pedido.juros),4);
+assert.deepEqual(dj.parcelas.map(Number),[26,26,26,26],'todas as parcelas iguais ao valor escolhido');
 console.log('PASS: vínculo histórico correto, empresa, escolha ambígua, atomicidade, parcelas, auditoria e bloqueio de duplicidade.');
 }finally{await db.close()}})().catch(e=>{console.error(e.message);process.exitCode=1});

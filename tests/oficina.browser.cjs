@@ -206,9 +206,13 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   assert.equal(await dlg.locator('button',{hasText:'Lançar serviço'}).count(),0,'enviado não aceita lançamentos');
   page.once('dialog',d=>d.accept());await dlg.locator('button',{hasText:'Aprovar orçamento'}).click();await dlg.locator('.ofi-badge.aprovado').waitFor();
   assert.equal(await dlg.getByLabel('Parcelas diárias').inputValue(),'2');await dlg.getByLabel('Parcelas diárias').fill('5');assert.match(await dlg.innerText(),/5 × R\$\s15,00 por dia/);
-  page.once('dialog',d=>{assert.match(d.message(),/Lançar R\$\s75,00 para LOCATÁRIO FICTÍCIO em 5 parcela\(s\) diária\(s\)/);d.accept();});
+  // Valor da parcela: menor que o mínimo trava; maior vira juros.
+  const vpar=dlg.getByLabel('Valor da parcela');assert.equal(await vpar.getAttribute('placeholder'),'15,00');
+  await vpar.fill('14');assert.match(await dlg.innerText(),/não cobre R\$\s75,00\. A parcela mínima é R\$\s15,00/);assert.equal(await dlg.locator('button',{hasText:'Lançar na locação do locatário'}).isDisabled(),true);
+  await vpar.fill('16');assert.match(await dlg.innerText(),/5 × R\$\s16,00 = R\$\s80,00 \(R\$\s75,00 da manutenção \+ R\$\s5,00 de juros\)/);
+  page.once('dialog',d=>{assert.match(d.message(),/Lançar R\$\s80,00 para LOCATÁRIO FICTÍCIO em 5 parcela\(s\) diária\(s\) de R\$\s16,00 \(inclui R\$\s5,00 de juros\)/);d.accept();});
   await dlg.locator('button',{hasText:'Lançar na locação do locatário'}).click();await page.getByRole('button',{name:'Confirmar vínculo e continuar',exact:true}).click();await page.waitForFunction(()=>/lançados na locação de LOCATÁRIO FICTÍCIO em 5 parcela/.test(document.querySelector('#oficina .flow-note').textContent));
-  const cobArgs=await page.evaluate(()=>window.calls.find(c=>c.name==='oficina_cobrar_vinculada').args);assert.equal(cobArgs.p_parcelas,5);assert.equal(cobArgs.p_locacao,'loc1');assert.equal(cobArgs.p_sem_locacao,false);assert.match(cobArgs.p_primeiro,/^\d{4}-\d{2}-\d{2}$/);
+  const cobArgs=await page.evaluate(()=>window.calls.find(c=>c.name==='oficina_cobrar_vinculada').args);assert.equal(cobArgs.p_parcelas,5);assert.equal(cobArgs.p_valor_parcela,16);assert.equal(cobArgs.p_locacao,'loc1');assert.equal(cobArgs.p_sem_locacao,false);assert.match(cobArgs.p_primeiro,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(await dlg.locator('button',{hasText:'Lançar na locação'}).count(),0,'depois de cobrar, some');
   assert.deepEqual(page.errors,[]);
 

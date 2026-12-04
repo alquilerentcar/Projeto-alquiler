@@ -13,9 +13,11 @@ begin
  return coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'placa',c.placa,'inicio',l.data_inicio,'fim',l.data_fim,'status',l.status,'compativel',l.carro_id=m.carro_id and l.data_inicio<=m.entrada_em and (l.data_fim is null or l.data_fim>=m.entrada_em)) order by l.data_inicio desc)
  from public.locacoes l join public.carros c on c.id=l.carro_id where l.empresa_id=m.responsavel_empresa_id and l.cliente_id=m.responsavel_cliente_id and l.status<>'Cancelada'),'[]'::jsonb);
 end $$;
-create or replace function public.oficina_cobrar_vinculada(p_empresa uuid,p_manutencao uuid,p_parcelas integer,p_primeiro date,p_locacao uuid default null,p_sem_locacao boolean default false)
+-- Versão anterior (sem valor da parcela) não fica como segunda opção.
+drop function if exists public.oficina_cobrar_vinculada(uuid,uuid,integer,date,uuid,boolean);
+create or replace function public.oficina_cobrar_vinculada(p_empresa uuid,p_manutencao uuid,p_parcelas integer,p_primeiro date,p_locacao uuid default null,p_sem_locacao boolean default false,p_valor_parcela numeric default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare m public.oficina_manutencoes; o jsonb; valor numeric; novo uuid:=gen_random_uuid(); loc uuid; centavos bigint; base bigint; resto bigint; i int;
+declare m public.oficina_manutencoes; o jsonb; valor numeric; novo uuid:=gen_random_uuid(); loc uuid; centavos bigint; total numeric; juros numeric:=0; base bigint; resto bigint; i int;
 begin
  if not public.oficina_acesso(p_empresa) or not public.oficina_pode_aprovar(p_empresa) then raise exception using errcode='42501',message='Somente o analista da oficina lança a cobrança.'; end if;
  select * into m from public.oficina_manutencoes where id=p_manutencao and empresa_id=p_empresa for update;
@@ -40,11 +42,19 @@ begin
   if (select count(*) from public.locacoes l where l.empresa_id=m.responsavel_empresa_id and l.cliente_id=m.responsavel_cliente_id and l.carro_id=m.carro_id and l.status<>'Cancelada' and l.data_inicio<=m.entrada_em and (l.data_fim is null or l.data_fim>=m.entrada_em))<>1 then raise exception 'Selecione a locação responsável. Sem contrato correspondente, confirme a cobrança no cadastro do locatário.';end if;
   select l.id into loc from public.locacoes l where l.empresa_id=m.responsavel_empresa_id and l.cliente_id=m.responsavel_cliente_id and l.carro_id=m.carro_id and l.status<>'Cancelada' and l.data_inicio<=m.entrada_em and (l.data_fim is null or l.data_fim>=m.entrada_em) for share;
  end if;
- centavos:=round(valor*100); if centavos<p_parcelas then raise exception 'Cada parcela deve ter pelo menos R$ 0,01.'; end if;
+ -- Valor da parcela escolhido: o que passar do valor da manutenção é juros (nunca menos que o valor).
+ if p_valor_parcela is not null then
+  if p_valor_parcela::text in ('NaN','Infinity','-Infinity') or p_valor_parcela<=0 or p_valor_parcela<>round(p_valor_parcela,2) then raise exception 'Valor da parcela inválido.'; end if;
+  if p_valor_parcela*p_parcelas<valor then raise exception '% parcelas de R$ % não cobrem R$ % da manutenção.',p_parcelas,replace(to_char(p_valor_parcela,'FM999999990.00'),'.',','),replace(to_char(valor,'FM999999990.00'),'.',','); end if;
+  juros:=p_valor_parcela*p_parcelas-valor;
+  if juros>valor then raise exception 'Os juros (R$ %) passam do valor da manutenção. Confira o valor da parcela.',replace(to_char(juros,'FM999999990.00'),'.',','); end if;
+ end if;
+ total:=valor+juros;
+ centavos:=round(total*100); if centavos<p_parcelas then raise exception 'Cada parcela deve ter pelo menos R$ 0,01.'; end if;
  base:=centavos/p_parcelas; resto:=centavos%p_parcelas;
  insert into public.cliente_debitos(id,empresa_id,cliente_id,categoria,descricao,valor_total,pago_anterior,pedido,criado_por)
- values(novo,m.responsavel_empresa_id,m.responsavel_cliente_id,'manutencao','Manutenção #'||m.numero||' · '||m.placa,valor,0,
-  jsonb_build_object('origem','oficina','oficina',p_empresa,'manutencao',m.id,'parcelas',p_parcelas,'primeiro',p_primeiro,'periodicidade','diaria','locacao_id',loc,'vinculo_sem_contrato',p_sem_locacao),auth.uid());
+ values(novo,m.responsavel_empresa_id,m.responsavel_cliente_id,'manutencao','Manutenção #'||m.numero||' · '||m.placa||case when juros>0 then ' · juros R$ '||replace(to_char(juros,'FM999999990.00'),'.',',') else '' end,total,0,
+  jsonb_build_object('origem','oficina','oficina',p_empresa,'manutencao',m.id,'parcelas',p_parcelas,'primeiro',p_primeiro,'periodicidade','diaria','locacao_id',loc,'vinculo_sem_contrato',p_sem_locacao,'valor_manutencao',valor,'juros',juros,'valor_parcela',p_valor_parcela),auth.uid());
  for i in 1..p_parcelas loop
   insert into public.cliente_debito_parcelas(empresa_id,debito_id,numero,vencimento,valor)
   values(m.responsavel_empresa_id,novo,i,p_primeiro+i-1,(base+case when i=p_parcelas then resto else 0 end)::numeric/100);
@@ -54,14 +64,14 @@ begin
   execute 'update public.cliente_debitos set locacao_id=$1 where id=$2' using loc,novo;
  end if;
  update public.oficina_manutencoes set cobranca_debito_id=novo,cobrada_em=now(),responsavel_locacao_id=loc where id=m.id;
- return jsonb_build_object('debito_id',novo,'valor',valor,'parcelas',p_parcelas,'primeira',p_primeiro,'locatario',m.responsavel_nome);
+ return jsonb_build_object('debito_id',novo,'valor',valor,'juros',juros,'total',total,'parcelas',p_parcelas,'primeira',p_primeiro,'locatario',m.responsavel_nome);
 end $$;
 
 -- Clientes antigos também passam pela regra corrigida.
 create or replace function public.oficina_cobrar_locatario(p_empresa uuid,p_manutencao uuid,p_parcelas integer,p_primeiro date)
 returns jsonb language sql security definer set search_path='' as $$select public.oficina_cobrar_vinculada(p_empresa,p_manutencao,p_parcelas,p_primeiro)$$;
-revoke all on function public.oficina_cobrar_vinculada(uuid,uuid,integer,date,uuid,boolean),public.oficina_locacoes_cobranca(uuid,uuid) from public,anon;
-grant execute on function public.oficina_cobrar_vinculada(uuid,uuid,integer,date,uuid,boolean),public.oficina_locacoes_cobranca(uuid,uuid) to authenticated;
+revoke all on function public.oficina_cobrar_vinculada(uuid,uuid,integer,date,uuid,boolean,numeric),public.oficina_locacoes_cobranca(uuid,uuid) from public,anon;
+grant execute on function public.oficina_cobrar_vinculada(uuid,uuid,integer,date,uuid,boolean,numeric),public.oficina_locacoes_cobranca(uuid,uuid) to authenticated;
 notify pgrst,'reload schema';
 
 create table if not exists public.sistema_migracoes(codigo text primary key,aplicada_em timestamptz not null default now(),executor text not null default current_user);

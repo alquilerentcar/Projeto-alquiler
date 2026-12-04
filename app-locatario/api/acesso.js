@@ -39,7 +39,7 @@ async function enviarEmail(email,codigo,nome,empresa){
  try{await transporte.sendMail({from:{name:emp,address:process.env.GMAIL_USER.trim()},to:email,subject:`Seu código de acesso: ${codigo}`,
   text:`Olá${quem?', '+quem:''}! Seu código de acesso ao app da ${emp} é ${codigo}. Ele vale 10 minutos. Não compartilhe com ninguém. Se não foi você que pediu, ignore este e-mail.`,
   html:`<div style="font-family:Arial,sans-serif;font-size:15px;color:#17243b;line-height:1.5"><p>Olá${quem?', '+quem:''}!</p><p>Seu código de acesso ao app da ${emp} é:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px;margin:8px 0">${codigo}</p><p>Ele vale <b>10 minutos</b>. Não compartilhe com ninguém.</p><p style="color:#5b6577">Se não foi você que pediu, ignore este e-mail.</p></div>`});}
- catch(e){transporte=null;console.error('gmail',e.code,e.responseCode);throw falha(502,'Não foi possível mandar o código por e-mail agora.');}}
+ catch(e){transporte=null;console.error('gmail',e.code,e.responseCode);throw falha(502,'Não foi possível mandar o código por e-mail agora. Tente de novo em instantes ou fale com a locadora.');}}
 
 async function entrarSupabase(email,senha){
  const r=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify({email,password:senha}),signal:AbortSignal.timeout(15000)});
@@ -52,7 +52,7 @@ async function admin(caminho,metodo,corpo){
 const senhaValida=s=>typeof s==='string'&&s.length>=8&&s.length<=72&&/[A-Za-z]/.test(s)&&/\d/.test(s);
 const nascimentoValido=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))&&!Number.isNaN(Date.parse(s+'T12:00:00Z'));
 const MSG={nao_confere:'Não encontramos um cadastro liberado com esse CPF e essa data de nascimento. Confira os dados ou fale com a locadora.',
- limite:'Muitas tentativas. Espere uma hora e tente de novo, ou fale com a locadora.',sem_celular:'Seu cadastro está sem celular e sem e-mail. Fale com a locadora para atualizar.',
+ limite:'Muitas tentativas. Espere uma hora e tente de novo, ou fale com a locadora.',sem_celular:'Seu cadastro está sem e-mail. Fale com a locadora para atualizar.',
  codigo_errado:'Código errado. Confira o número que chegou no seu WhatsApp.',expirado:'Esse código venceu ou já foi usado. Peça um código novo.'};
 
 // Arquivos (CNH, contratos, termos, CRLV, fotos): o banco confere, com o login do locatário, se cada um é dele;
@@ -79,11 +79,10 @@ async function acao(body,ip,autorizacao){
   if(!nascimentoValido(body.nascimento))throw falha(400,'Informe a data de nascimento.');
   const r=await rpc('app_codigo_pedir',{p_cpf:cpf,p_nascimento:body.nascimento,p_ip:ip});
   if(r?.situacao!=='enviar')throw falha(r?.situacao==='limite'?429:400,MSG[r?.situacao]||MSG.nao_confere);
-  // Manda pelos dois canais do cadastro; basta um chegar.
-  const t=await Promise.allSettled([r.telefone?enviarWhatsapp(r.telefone,r.codigo):Promise.reject(falha(400,'sem celular')),r.email?enviarEmail(r.email,r.codigo,r.primeiro_nome,r.empresa):Promise.reject(falha(400,'sem e-mail'))]);
-  const whatsapp=t[0].status==='fulfilled',email=t[1].status==='fulfilled';
-  if(!whatsapp&&!email)throw falha(502,'Não foi possível mandar o código agora (WhatsApp e e-mail). Tente de novo em instantes ou fale com a locadora.');
-  return {ok:true,final:whatsapp?r.telefone_final:null,email:email?r.email_mascara:null,nome:r.primeiro_nome,ja_tem_senha:r.ja_tem_senha};}
+  // Decisão do usuário (04/12/2026): o código vai só pelo e-mail do cadastro.
+  if(!r.email)throw falha(400,MSG.sem_celular);
+  await enviarEmail(r.email,r.codigo,r.primeiro_nome,r.empresa);
+  return {ok:true,email:r.email_mascara,nome:r.primeiro_nome,ja_tem_senha:r.ja_tem_senha};}
  if(body.acao==='senha'){
   if(!/^\d{6}$/.test(String(body.codigo||'')))throw falha(400,'O código tem 6 números.');
   if(!senhaValida(body.senha))throw falha(400,'A senha precisa ter pelo menos 8 caracteres, com letras e números.');

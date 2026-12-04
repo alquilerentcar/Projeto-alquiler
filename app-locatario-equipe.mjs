@@ -1,5 +1,5 @@
 // Locatários → "App do locatário": a equipe vê quem pode entrar no app e o administrador libera ou bloqueia.
-// Para liberar, o cadastro precisa de CPF, data de nascimento e celular (o código do primeiro acesso vai por WhatsApp).
+// Para liberar, o cadastro precisa de CPF, data de nascimento e e-mail (o código do primeiro acesso vai por e-mail).
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 const data=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Manaus',dateStyle:'short',timeStyle:'short'}):'';
 const CSS=`.app-loc-lista{display:grid;gap:8px;margin-top:10px}
@@ -30,13 +30,13 @@ export function montarAppLocatario({supabase,company,botaoHost,notify}){
    b.onclick=async()=>{if(x.liberado&&!confirm(`Bloquear o app para ${x.nome}? Ele não consegue mais entrar até ser liberado de novo.`))return;
     b.disabled=true;const {error}=await supabase.rpc('app_locatario_liberar',{p_empresa:company.id,p_cliente:x.cliente_id,p_liberado:!x.liberado});
     if(error){notify(error.message,true);b.disabled=false;return;}
-    notify(x.liberado?'App bloqueado.':'Liberado. No primeiro acesso, ele usa CPF + data de nascimento e recebe um código no WhatsApp.');await carregar();desenhar(lista,busca);};
+    notify(x.liberado?'App bloqueado.':'Liberado. No primeiro acesso, ele usa CPF + data de nascimento e recebe um código no e-mail.');await carregar();desenhar(lista,busca);};
    linha.append(info,b);lista.append(linha);}}
  abrir.onclick=async()=>{dlg.replaceChildren();const head=el('div',null,'dialog-header'),corpo=el('div',null,'dialog-body'),fechar=el('button','Fechar','btn btn-quiet');fechar.type='button';fechar.onclick=()=>dlg.close();
   head.append(el('h2','App do locatário'),fechar);
   const busca=el('input',null,'app-loc-busca');busca.type='search';busca.placeholder='Buscar por nome, placa ou celular';busca.setAttribute('aria-label','Buscar locatário');
   const lista=el('div',null,'app-loc-lista');lista.append(el('p','Carregando…','app-loc-info'));
-  corpo.append(el('p','Aparecem todos os locatários, também os antigos (sem carro agora). Só entra no app quem estiver liberado aqui. No primeiro acesso, o locatário informa CPF e data de nascimento, recebe um código no WhatsApp do cadastro e cria a senha. Depois entra com CPF e senha e vê o que tem a pagar.','section-note'),busca,lista);
+  corpo.append(el('p','Aparecem todos os locatários, também os antigos (sem carro agora). Só entra no app quem estiver liberado aqui. No primeiro acesso, o locatário informa CPF e data de nascimento, recebe um código no e-mail do cadastro e cria a senha. Depois entra com CPF e senha e vê o que tem a pagar.','section-note'),busca,lista);
   dlg.append(head,corpo);if(!dlg.open)dlg.showModal();
   try{await carregar();desenhar(lista,busca);busca.oninput=()=>desenhar(lista,busca);}catch(e){lista.replaceChildren(el('p',/function|schema cache|PGRST202/i.test(e.message||'')?'O app do locatário ainda não foi ativado no banco (sql/app_locatario.sql).':e.message,'app-loc-falta'));}};
  return {abrir};}

@@ -7,8 +7,8 @@ const E=id(1),ADM=id(2),FUNC=id(3),CLI=id(10),CLI2=id(11),CLI3=id(12),LOGIN=id(5
  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
  create table empresas(id uuid primary key,nome_fantasia text,razao_social text);insert into empresas values('${E}','ALQUILER',null);
- create table clientes(id uuid primary key,empresa_id uuid,nome_completo text,cpf text,data_nascimento date,contato_1_numero text);
- insert into clientes values('${CLI}','${E}','ANA MARIA SOUZA','123.456.789-09','1990-05-20','(92) 99999-0000'),('${CLI2}','${E}','SEM NASCIMENTO','98765432100',null,'92988887777'),('${CLI3}','${E}','MESMO CPF','12345678909','1990-05-20','92977776666');
+ create table clientes(id uuid primary key,empresa_id uuid,nome_completo text,cpf text,data_nascimento date,contato_1_numero text,email text);
+ insert into clientes values('${CLI}','${E}','ANA MARIA SOUZA','123.456.789-09','1990-05-20','(92) 99999-0000','Ana@Exemplo.test '),('${CLI2}','${E}','SEM NASCIMENTO','98765432100',null,'92988887777','bia@exemplo.test'),('${CLI3}','${E}','MESMO CPF','12345678909','1990-05-20','92977776666','c@exemplo.test');
  create table carros(id uuid primary key,empresa_id uuid,placa text,marca text,modelo text,valor_diaria numeric);
  create table locacoes(id uuid primary key,empresa_id uuid,cliente_id uuid,carro_id uuid,status text,data_inicio timestamptz,data_fim timestamptz,valor_diaria numeric);
  create table frota_periodos(id uuid primary key,grupo_id uuid,empresa_id uuid,carro_id uuid,cliente_id uuid,tipo text,inicio timestamptz,fim timestamptz,diaria numeric);
@@ -48,7 +48,7 @@ const E=id(1),ADM=id(2),FUNC=id(3),CLI=id(10),CLI2=id(11),CLI3=id(12),LOGIN=id(5
  assert.equal((await srv("select app_codigo_pedir('12345678909','1990-05-21','1.1.1.1') r")).r.situacao,'nao_confere','nascimento errado');
  assert.equal((await srv("select app_codigo_pedir('98765432100','1990-05-20','1.1.1.1') r")).r.situacao,'nao_confere','não liberado');
  let p=(await srv("select app_codigo_pedir('123.456.789-09','1990-05-20','1.1.1.1') r")).r;
- assert.equal(p.situacao,'enviar');assert.match(p.codigo,/^\d{6}$/);assert.equal(p.telefone,'5592999990000');assert.equal(p.email,null,'sem e-mail no cadastro');assert.equal(p.telefone_final,'0000');assert.equal(p.primeiro_nome,'Ana');assert.equal(p.ja_tem_senha,false);
+ assert.equal(p.situacao,'enviar');assert.match(p.codigo,/^\d{6}$/);assert.equal(p.telefone,'5592999990000');assert.equal(p.email,'ana@exemplo.test');assert.equal(p.email_mascara,'an***@exemplo.test');assert.equal(p.telefone_final,'0000');assert.equal(p.primeiro_nome,'Ana');assert.equal(p.ja_tem_senha,false);
  assert.notEqual((await db.query('select codigo_hash from locatario_app_codigos')).rows[0].codigo_hash,p.codigo,'código não fica guardado como texto');
  const errado=p.codigo==='000000'?'111111':'000000';
  let c=(await srv("select app_codigo_conferir('12345678909',$1,'1.1.1.1') r",[errado])).r;assert.equal(c.situacao,'codigo_errado');assert.equal(c.restam,4);
@@ -77,6 +77,10 @@ const E=id(1),ADM=id(2),FUNC=id(3),CLI=id(10),CLI2=id(11),CLI3=id(12),LOGIN=id(5
  for(let i=0;i<5;i++)await srv("select app_codigo_pedir('11122233344','2000-01-01',$1)",['4.4.4.'+i]);
  assert.equal((await srv("select app_codigo_pedir('11122233344','2000-01-01','5.5.5.5') r")).r.situacao,'limite');
 
+ // Sem e-mail não libera nem manda código
+ await db.exec(`update clientes set email=null where id='${CLI2}';update clientes set data_nascimento='2000-01-01' where id='${CLI2}'`);
+ assert.match((await como(ADM,'select app_locatario_liberar($1,$2,true)',[E,CLI2])).erro,/e-mail/);
+ assert.deepEqual((await como(FUNC,'select app_locatarios_lista($1) l',[E])).l.find(x=>x.cliente_id===CLI2).faltando,['e-mail']);
  // Bloquear no sistema tira o acesso na hora
  await como(ADM,'select app_locatario_liberar($1,$2,false)',[E,CLI]);
  assert.match((await como(LOGIN,'select app_entrar()')).erro,/não liberado/);

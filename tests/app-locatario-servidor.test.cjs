@@ -24,14 +24,11 @@ const tenta=async(b)=>{try{return await acao(b,'1.2.3.4');}catch(e){return {erro
 (async()=>{
  // Código
  let r=await tenta({acao:'codigo',cpf:'123.456.789-09',nascimento:'1990-05-20'});
- assert.deepEqual(r,{ok:true,final:'0000',email:'an***@exemplo.test',nome:'Ana',ja_tem_senha:false});assert.ok(!JSON.stringify(r).includes('482913'),'código não volta para o navegador');
- const wa=chamadas.find(c=>c.url.endsWith('/999/messages'));assert.equal(wa.headers.Authorization,'Bearer wa-teste');assert.equal(wa.body.to,'5592999990000');
- assert.equal(wa.body.template.name,'codigo_acesso');assert.equal(wa.body.template.components[0].parameters[0].text,'482913');
+ assert.deepEqual(r,{ok:true,email:'an***@exemplo.test',nome:'Ana',ja_tem_senha:false});assert.ok(!JSON.stringify(r).includes('482913'),'código não volta para o navegador');
+ assert.ok(!chamadas.some(c=>c.url.includes('graph.facebook.com')),'não usa mais o WhatsApp');
  const ped=chamadas.find(c=>c.url.endsWith('/rpc/app_codigo_pedir'));assert.equal(ped.headers.Authorization,'Bearer srv-teste');assert.equal(ped.body.p_cpf,'12345678909');assert.equal(ped.body.p_ip,'1.2.3.4');
  assert.equal(emails[0].m.to,'ana@exemplo.test');assert.match(emails[0].m.subject,/482913/);assert.match(emails[0].m.html,/482913/);assert.equal(emails[0].m.from.address,'empresa@exemplo.test');
- // Modelo do WhatsApp ainda não aprovado: o e-mail basta
- falharWa=true;r=await tenta({acao:'codigo',cpf:'12345678909',nascimento:'1990-05-20'});assert.equal(r.final,null);assert.equal(r.email,'an***@exemplo.test');
- falharEmail=true;r=await tenta({acao:'codigo',cpf:'12345678909',nascimento:'1990-05-20'});assert.match(r.erro,/WhatsApp e e-mail/);falharWa=false;falharEmail=false;
+ falharEmail=true;r=await tenta({acao:'codigo',cpf:'12345678909',nascimento:'1990-05-20'});assert.match(r.erro,/por e-mail agora/);falharEmail=false;
  situacao='nao_confere';r=await tenta({acao:'codigo',cpf:'12345678909',nascimento:'1990-05-20'});assert.match(r.erro,/Não encontramos/);
  situacao='limite';r=await tenta({acao:'codigo',cpf:'12345678909',nascimento:'1990-05-20'});assert.equal(r.status,429);
  r=await tenta({acao:'codigo',cpf:'123',nascimento:'1990-05-20'});assert.match(r.erro,/11 números/);

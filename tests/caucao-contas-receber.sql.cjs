@@ -137,9 +137,9 @@ await assert.rejects(()=>receber(id(974),45,JSON.stringify([{tipo:'diaria',grupo
 // App do locatário: só entra quem foi liberado, cada um vê só os próprios dados, KM entra na frota.
 const tenant=id(990);
 await db.exec("alter table clientes add column if not exists cpf text;alter table clientes add column if not exists data_nascimento date;alter table clientes add column if not exists contato_1_numero text;");
-await db.query("update clientes set cpf='123.456.789-09',data_nascimento='1990-05-20',contato_1_numero='(92) 99999-0000' where id=$1",[client]);
+await db.exec("alter table clientes add column if not exists email text;");await db.query("update clientes set cpf='123.456.789-09',data_nascimento='1990-05-20',contato_1_numero='(92) 99999-0000',email='ana@exemplo.test' where id=$1",[client]);
 const lista0=(await one('select app_locatarios_lista($1) p',[company])).p;assert.ok(lista0.some(x=>x.cliente_id===client&&!x.liberado&&x.faltando.length===0));
-await assert.rejects(()=>db.query('select app_locatario_liberar($1,$2,true)',[company,other]),/CPF, data de nascimento e celular/);
+await assert.rejects(()=>db.query('select app_locatario_liberar($1,$2,true)',[company,other]),/CPF, data de nascimento e e-mail/);
 const asTenant=async(fn)=>{await db.exec(`set test.uid='${tenant}';`);try{return await fn();}finally{await db.exec(`set test.uid='${user}';`);}};
 await asTenant(()=>assert.rejects(()=>db.query('select app_entrar()'),/não liberado/));
 await db.query('select app_locatario_liberar($1,$2,true)',[company,client]);

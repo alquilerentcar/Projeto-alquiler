@@ -21,10 +21,10 @@ export function montarAppLocatario({supabase,company,botaoHost,notify}){
  async function carregar(){const {data:l,error}=await supabase.rpc('app_locatarios_lista',{p_empresa:company.id});if(error)throw error;itens=l||[];}
  function desenhar(lista,busca){
   lista.replaceChildren();const q=busca.value.trim().toLowerCase();
-  const vis=itens.filter(x=>!q||String(x.nome||'').toLowerCase().includes(q)||String(x.placas||'').toLowerCase().includes(q));
+  const vis=itens.filter(x=>!q||String(x.nome||'').toLowerCase().includes(q)||String(x.placas||'').toLowerCase().includes(q)||String(x.celular||'').replace(/\D/g,'').includes(q.replace(/\D/g,'')||'#'));
   if(!vis.length)lista.append(el('p','Nenhum locatário encontrado.','app-loc-info'));
   for(const x of vis){const linha=el('div',null,'app-loc-item'+(x.liberado?' liberado':'')),info=el('div');
-   info.append(el('strong',x.nome||'Sem nome'),el('span',[x.placas,situacaoApp(x)].filter(Boolean).join(' · '),'app-loc-info'));
+   info.append(el('strong',x.nome||'Sem nome'),el('span',[x.placas||(x.com_carro===false?'sem carro agora':''),situacaoApp(x)].filter(Boolean).join(' · '),'app-loc-info'));
    if(!x.liberado&&x.faltando?.length)info.append(el('span','Falta no cadastro: '+x.faltando.join(', '),'app-loc-falta'));
    const b=el('button',x.liberado?'Bloquear':'Liberar no app',x.liberado?'btn btn-quiet':'btn btn-primary');b.type='button';b.disabled=!x.liberado&&Boolean(x.faltando?.length);
    b.onclick=async()=>{if(x.liberado&&!confirm(`Bloquear o app para ${x.nome}? Ele não consegue mais entrar até ser liberado de novo.`))return;
@@ -34,9 +34,9 @@ export function montarAppLocatario({supabase,company,botaoHost,notify}){
    linha.append(info,b);lista.append(linha);}}
  abrir.onclick=async()=>{dlg.replaceChildren();const head=el('div',null,'dialog-header'),corpo=el('div',null,'dialog-body'),fechar=el('button','Fechar','btn btn-quiet');fechar.type='button';fechar.onclick=()=>dlg.close();
   head.append(el('h2','App do locatário'),fechar);
-  const busca=el('input',null,'app-loc-busca');busca.type='search';busca.placeholder='Buscar por nome ou placa';busca.setAttribute('aria-label','Buscar locatário');
+  const busca=el('input',null,'app-loc-busca');busca.type='search';busca.placeholder='Buscar por nome, placa ou celular';busca.setAttribute('aria-label','Buscar locatário');
   const lista=el('div',null,'app-loc-lista');lista.append(el('p','Carregando…','app-loc-info'));
-  corpo.append(el('p','Só entra no app quem estiver liberado aqui. No primeiro acesso, o locatário informa CPF e data de nascimento, recebe um código no WhatsApp do cadastro e cria a senha. Depois entra com CPF e senha e vê o que tem a pagar.','section-note'),busca,lista);
+  corpo.append(el('p','Aparecem todos os locatários, também os antigos (sem carro agora). Só entra no app quem estiver liberado aqui. No primeiro acesso, o locatário informa CPF e data de nascimento, recebe um código no WhatsApp do cadastro e cria a senha. Depois entra com CPF e senha e vê o que tem a pagar.','section-note'),busca,lista);
   dlg.append(head,corpo);if(!dlg.open)dlg.showModal();
   try{await carregar();desenhar(lista,busca);busca.oninput=()=>desenhar(lista,busca);}catch(e){lista.replaceChildren(el('p',/function|schema cache|PGRST202/i.test(e.message||'')?'O app do locatário ainda não foi ativado no banco (sql/app_locatario.sql).':e.message,'app-loc-falta'));}};
  return {abrir};}

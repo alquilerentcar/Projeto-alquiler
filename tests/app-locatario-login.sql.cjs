@@ -31,6 +31,7 @@ const E=id(1),ADM=id(2),FUNC=id(3),CLI=id(10),CLI2=id(11),CLI3=id(12),LOGIN=id(5
  // Equipe
  const lista=(await como(FUNC,'select app_locatarios_lista($1) l',[E])).l;const ana=lista.find(x=>x.cliente_id===CLI);
  assert.equal(ana.liberado,false);assert.deepEqual(ana.faltando,[]);
+ const antigo=lista.find(x=>x.cliente_id===CLI3);assert.ok(antigo,'locatário antigo (sem carro) aparece');assert.equal(antigo.com_carro,false);assert.equal(ana.com_carro,true);
  assert.match((await como(FUNC,'select app_locatario_liberar($1,$2,true)',[E,CLI])).erro,/administrador/,'funcionário não libera');
  await db.exec(`insert into locacoes values('${id(31)}','${E}','${CLI2}','${id(20)}','Ativa',now(),null,100)`);
  assert.deepEqual((await como(FUNC,'select app_locatarios_lista($1) l',[E])).l.find(x=>x.cliente_id===CLI2).faltando,['data de nascimento']);

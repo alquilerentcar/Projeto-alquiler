@@ -60,7 +60,7 @@ async function abrirArquivo(item,botao){const w=window.open('about:blank','_blan
  catch(e){w?.close();alert(e.message);}finally{botao.disabled=false;}}
 
 // ===== Perfil =====
-function desenharCarro(r){const cv=$('#c-veiculo');cv.replaceChildren();cv.hidden=!r.veiculo;if(!r.veiculo)return;
+function desenharCarro(r){const cv=$('#c-veiculo');cv.replaceChildren();cv.hidden=false;if(!r.veiculo){cv.append(el('h2',null,'Seu carro'),el('p','sub','Você não está com carro no momento. Seu histórico, pagamentos e documentos continuam aqui.'));return;}
  cv.append(el('h2',null,'Seu carro'),el('p','grande',[r.veiculo.marca,r.veiculo.modelo].filter(Boolean).join(' ')+' · '+r.veiculo.placa));
  if(r.locacao?.diaria)cv.append(el('p',null,'Diária: '+brl(r.locacao.diaria)));
  if(r.locacao?.inicio)cv.append(el('p','sub','Com você desde '+data(r.locacao.inicio)));
@@ -101,7 +101,7 @@ async function carregarDocumentos(){const d=await rpc('app_documentos')||{};cons
   for(const it of lista||[]){const li=el('li');const esq=el('div');esq.append(el('strong',null,it.nome||'Documento'),el('span','sub',desc(it)));
    const b=el('button','secundario','Abrir');b.type='button';b.onclick=()=>abrirArquivo(it,b);li.append(esq,b);ul.append(li);}
   c.append(ul);box.append(c);};
- grupo('Documento do carro',d.veiculo,'O documento do carro ainda não foi anexado. Peça à locadora.',it=>[it.tipo==='crlv'?'CRLV':String(it.tipo||'').toUpperCase(),it.validade?'válido até '+data(it.validade):''].filter(Boolean).join(' · '));
+ grupo('Documento do carro',d.veiculo,resumo?.veiculo?'O documento do carro ainda não foi anexado. Peça à locadora.':'Você não está com carro no momento.',it=>[it.tipo==='crlv'?'CRLV':String(it.tipo||'').toUpperCase(),it.validade?'válido até '+data(it.validade):''].filter(Boolean).join(' · '));
  grupo('Minha CNH',d.cnh,'Sua CNH não está anexada no cadastro.',()=>'Foto ou PDF enviado no cadastro');
  grupo('Contratos',d.contratos,'Nenhum contrato disponível.',it=>[it.placa,it.data?'início '+data(it.data):'',it.assinado?'assinado':''].filter(Boolean).join(' · '));
  grupo('Termos',d.termos,'Nenhum termo disponível.',it=>[it.placa,it.data?data(it.data):''].filter(Boolean).join(' · '));}

@@ -5,7 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {montarConvites} from './cadastro-convites.mjs?v=20261202-fixo';
-import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204';
+import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204b';
 
 const SUPABASE_URL = "https://xtelzwclrzzlsqjecscl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3";

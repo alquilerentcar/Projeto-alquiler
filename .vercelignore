@@ -14,3 +14,6 @@ _backups/
 _backupsmove/
 etapa1-*.png
 zapsign-test.js
+
+# App do locatário: projeto Vercel separado (pasta raiz app-locatario).
+app-locatario/

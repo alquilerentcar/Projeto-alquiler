@@ -65,7 +65,10 @@ await db.query("select cliente_debito_criar($1,$2,$3,'multa','Multa de trânsito
 await db.query("insert into cliente_debito_recebimentos values($1,$2,(select id from cliente_debito_parcelas where debito_id=$3 and numero=1),11,now(),null,$4)",[id(950),company,(await debts(a))[0].id,user]);
 const painel=(await one('select contas_receber_painel($1) p',[company])).p;
 assert.equal(painel.hoje,day);
-assert.ok(painel.diarias.some(x=>x.grupo_id===a.rental&&Number(x.valor)===145),'diária de hoje em aberto');
+// Diária de 145; depois das 18h (Manaus) entra a multa de 11% só na diária (145 + 15,95). O teste vale a qualquer hora.
+const diariaA=painel.diarias.find(x=>x.grupo_id===a.rental);assert.ok(diariaA&&Number(diariaA.diaria)===145,'diária de hoje em aberto');
+const depoisDas18=Number((await db.query("select extract(hour from now() at time zone 'America/Manaus') h")).rows[0].h)>=18;
+assert.equal(Number(diariaA.valor),depoisDas18?160.95:145,depoisDas18?'multa de 11% depois das 18h':'sem multa antes das 18h');
 const parcelasA=painel.parcelas.filter(x=>x.locacao_id===a.rental);assert.equal(parcelasA.length,99,'parcela quitada sai da lista');assert.ok(parcelasA.every(x=>x.categoria==='caucao'));
 assert.ok(painel.parcelas.some(x=>x.categoria==='multa'),'extras também aparecem');
 
@@ -108,7 +111,7 @@ await db.query("insert into carros values($1,$2,'OLD1A23','Locado',145) on confl
 await db.query("insert into frota_levantamento values($1,$2,$3,$4,'LOCATÁRIO ANTIGO',null,now()-interval '2 days',true)",[id(131),company,velho,terceiro]);
 const lista=(await one('select levantamento_locatarios($1,$2) p',[company,corte])).p;
 const linhaA=lista.find(x=>x.grupo_id===a.rental),linhaVelho=lista.find(x=>x.grupo_id===id(131));
-assert.ok(linhaA&&linhaVelho,'locações na lista do levantamento');assert.equal(linhaA.caucao_parcelada,true);assert.equal(Number(linhaA.abertas_valor),45,'diária de hoje com 45 em aberto');
+assert.ok(linhaA&&linhaVelho,'locações na lista do levantamento');assert.equal(linhaA.caucao_parcelada,true);assert.equal(Number(linhaA.abertas_valor),depoisDas18?60.95:45,'diária de hoje (com a multa da noite, se depois das 18h) menos os 100 pagos');
 assert.equal(linhaVelho.caucao_parcelada,false);assert.equal(linhaVelho.abertas_qtd,3);assert.equal(linhaVelho.cliente_id,terceiro);
 const aplicar=(o,linhas,c=corte)=>db.query('select levantamento_aplicar($1,$2,$3,$4::jsonb) r',[company,o,c,JSON.stringify(linhas)]);
 const levCount=async()=>Number((await one("select count(*) n from frota_recebimentos where origem='levantamento'")).n);

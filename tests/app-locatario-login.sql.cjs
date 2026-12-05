@@ -71,10 +71,11 @@ const E=id(1),ADM=id(2),FUNC=id(3),CLI=id(10),CLI2=id(11),CLI3=id(12),LOGIN=id(5
  p=(await srv("select app_codigo_pedir('12345678909','1990-05-20','2.2.2.2') r")).r;const err2=p.codigo==='000000'?'111111':'000000';
  for(let i=0;i<5;i++)await srv("select app_codigo_conferir('12345678909',$1,'2.2.2.2')",[err2]);
  assert.equal((await srv("select app_codigo_conferir('12345678909',$1,'2.2.2.2') r",[p.codigo])).r.situacao,'expirado','depois de 5 erros, nem o certo vale');
- // Limite de 3 códigos por hora
+ // Limite de 10 códigos por hora
+ for(let i=0;i<7;i++)await srv("select app_codigo_pedir('12345678909','1990-05-20','3.3.3.3')");
  assert.equal((await srv("select app_codigo_pedir('12345678909','1990-05-20','3.3.3.3') r")).r.situacao,'limite');
  // Limite de erros por CPF
- for(let i=0;i<5;i++)await srv("select app_codigo_pedir('11122233344','2000-01-01',$1)",['4.4.4.'+i]);
+ for(let i=0;i<10;i++)await srv("select app_codigo_pedir('11122233344','2000-01-01',$1)",['4.4.4.'+i]);
  assert.equal((await srv("select app_codigo_pedir('11122233344','2000-01-01','5.5.5.5') r")).r.situacao,'limite');
 
  // Sem e-mail não libera nem manda código

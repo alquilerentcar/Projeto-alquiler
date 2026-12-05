@@ -84,6 +84,41 @@ end $$;
 revoke all on function public.app_documentos() from public,anon;
 grant execute on function public.app_documentos() to authenticated;
 
+-- Financeiro organizado para o locatário: o que está em aberto (cada diária e parcela, com data),
+-- os parcelamentos que ele está pagando (quantas pagas, quanto falta, próxima) e o que já pagou.
+create or replace function public.app_financeiro()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare a public.locatario_app_acessos; hoje date:=(now() at time zone 'America/Manaus')::date;
+begin
+ a:=public.app_meu_acesso();
+ return jsonb_build_object('hoje',hoje,
+  'aberto',coalesce((select jsonb_agg(to_jsonb(q) order by q.vencimento,q.tipo) from (
+    select 'diaria' tipo,'Diária' titulo,b.placa detalhe,b.competencia vencimento,b.diaria+b.multa valor,b.multa,
+     coalesce((select sum(x.valor) from public.frota_recebimentos x where x.empresa_id=b.empresa_id and x.grupo_id=b.grupo_id and x.competencia=b.competencia),0) recebido,
+     null::uuid debito_id,null::int parcela,null::int parcelas
+    from public.frota_cobrancas b where b.empresa_id=a.empresa_id and b.cliente_id=a.cliente_id
+    union all
+    select d.categoria,case d.categoria when 'caucao' then 'Caução' when 'manutencao' then 'Manutenção' when 'multa' then 'Multa' else 'Parcela' end,d.descricao,p.vencimento,p.valor,0,
+     coalesce((select sum(x.valor) from public.cliente_debito_recebimentos x where x.parcela_id=p.id),0),d.id,p.numero,
+     (select count(*)::int from public.cliente_debito_parcelas z where z.debito_id=d.id)
+    from public.cliente_debito_parcelas p join public.cliente_debitos d on d.id=p.debito_id
+    where p.empresa_id=a.empresa_id and d.cliente_id=a.cliente_id) q where q.valor>q.recebido),'[]'::jsonb),
+  'parcelamentos',coalesce((select jsonb_agg(to_jsonb(q) order by q.proxima nulls last) from (
+    select d.id,d.categoria,d.descricao,count(p.*)::int parcelas,
+     count(*) filter(where p.valor<=coalesce(r.recebido,0))::int pagas,
+     sum(p.valor) total,sum(least(p.valor,coalesce(r.recebido,0))) pago,
+     min(p.vencimento) filter(where p.valor>coalesce(r.recebido,0)) proxima,
+     (array_agg(p.valor order by p.numero) filter(where p.valor>coalesce(r.recebido,0)))[1] valor_proxima,
+     count(*) filter(where p.valor>coalesce(r.recebido,0) and p.vencimento<hoje)::int atrasadas
+    from public.cliente_debitos d join public.cliente_debito_parcelas p on p.debito_id=d.id
+    left join lateral (select sum(x.valor) recebido from public.cliente_debito_recebimentos x where x.parcela_id=p.id) r on true
+    where d.empresa_id=a.empresa_id and d.cliente_id=a.cliente_id
+    group by d.id,d.categoria,d.descricao having sum(p.valor)>sum(least(p.valor,coalesce(r.recebido,0)))) q),'[]'::jsonb),
+  'pagos',coalesce((select jsonb_agg(x) from (select x from jsonb_array_elements(public.locatario_extrato_dados(a.empresa_id,a.cliente_id)->'pagamentos') x limit 60) y),'[]'::jsonb));
+end $$;
+revoke all on function public.app_financeiro() from public,anon;
+grant execute on function public.app_financeiro() to authenticated;
+
 -- O servidor do app pergunta, com o login do locatário, quais destes arquivos são dele. Devolve true/false na mesma ordem.
 create or replace function public.app_arquivos_permitidos(p_itens jsonb)
 returns jsonb language plpgsql stable security definer set search_path='' as $$

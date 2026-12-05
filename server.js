@@ -31,6 +31,8 @@ files['/frota.html']=['frota.html','text/html; charset=utf-8'];
 files['/frota-km.js']=['frota-km.js','text/javascript; charset=utf-8'];
 files['/frota-km-core.mjs']=['frota-km-core.mjs','text/javascript; charset=utf-8'];
 files['/frota-km.css']=['frota-km.css','text/css; charset=utf-8'];
+files['/frota-km-conferencia.mjs']=['frota-km-conferencia.mjs','text/javascript; charset=utf-8'];
+files['/contrato-anexo-pdf.mjs']=['contrato-anexo-pdf.mjs','text/javascript; charset=utf-8'];
 files['/veiculos-situacao.mjs']=['veiculos-situacao.mjs','text/javascript; charset=utf-8'];
 files['/assistente-operacao.mjs']=['assistente-operacao.mjs','text/javascript; charset=utf-8'];
 files['/relatorios.html']=['relatorios.html','text/html; charset=utf-8'];

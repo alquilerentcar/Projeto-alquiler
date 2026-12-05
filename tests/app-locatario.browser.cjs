@@ -28,7 +28,7 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     if(b.acao==='codigo')return r.fulfill({json:b.nascimento==='1990-05-20'?{ok:true,email:'an***@exemplo.test',nome:'Ana',ja_tem_senha:false}:{error:'Não encontramos um cadastro liberado com esse CPF e essa data de nascimento.'},status:b.nascimento==='1990-05-20'?200:400});
     if(b.acao==='senha')return r.fulfill({json:b.codigo==='482913'?{ok:true,sessao:{access_token:'at',refresh_token:'rt'}}:{error:'Código errado. Confira o número que chegou no seu WhatsApp. Restam 4 tentativa(s).'},status:b.codigo==='482913'?200:400});
     if(b.acao==='arquivos'){assert.match(r.request().headers().authorization,/^Bearer at/);return r.fulfill({json:{ok:true,urls:b.itens.map(i=>'https://app.test/arquivo/'+i.path.replace(/\//g,'_'))}});}
-    if(b.acao==='entrar')return r.fulfill({json:b.senha==='senha1234'?{ok:true,sessao:{access_token:'at2',refresh_token:'rt2'}}:{error:'CPF ou senha incorretos.'},status:b.senha==='senha1234'?200:401});}
+    if(b.acao==='entrar')return r.fulfill({json:b.senha==='senhasegura1234'?{ok:true,sessao:{access_token:'at2',refresh_token:'rt2'}}:{error:'CPF ou senha incorretos.'},status:b.senha==='senhasegura1234'?200:401});}
    if(u.pathname.startsWith('/arquivo/'))return r.fulfill({contentType:u.pathname.endsWith('.jpg')?'image/png':'application/pdf',body:u.pathname.endsWith('.jpg')?pixel:'%PDF-1.4'});
    const f=path.join(dir,u.pathname==='/'?'index.html':u.pathname.slice(1));if(!fs.existsSync(f))return r.fulfill({status:404,body:''});
    return r.fulfill({contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.webmanifest':'application/manifest+json'}[path.extname(f)]||'text/plain',body:fs.readFileSync(f)});});
@@ -40,12 +40,12 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.locator('#f-cpf .erro',{hasText:'Não encontramos'}).waitFor();
   await page.locator('#f-cpf [name=nascimento]').fill('1990-05-20');await page.getByRole('button',{name:'Receber código'}).click();
   await page.locator('#t-senha').waitFor();assert.match(await page.locator('#senha-sub').innerText(),/Ana, mandamos um código para o e-mail an\*\*\*@exemplo\.test \(confira também a caixa de spam\)/);
-  await page.getByLabel('Código recebido').fill('111111');await page.getByLabel('Nova senha').fill('senha1234');await page.getByLabel('Repita a senha').fill('senha9999');
+  await page.getByLabel('Código recebido').fill('111111');await page.getByLabel('Nova senha').fill('senhasegura1234');await page.getByLabel('Repita a senha').fill('senhasegura9999');
   await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'não são iguais'}).waitFor();
-  await page.getByLabel('Repita a senha').fill('senha1234');await page.locator('#f-senha .erro:empty').waitFor({state:'attached'});await page.locator('#f-senha button[type=submit]:not([disabled])').waitFor();assert.equal(await page.getByLabel('Repita a senha').inputValue(),'senha1234');await page.waitForTimeout(400);await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'Restam 4'}).waitFor();
+  await page.getByLabel('Repita a senha').fill('senhasegura1234');await page.locator('#f-senha .erro:empty').waitFor({state:'attached'});await page.locator('#f-senha button[type=submit]:not([disabled])').waitFor();assert.equal(await page.getByLabel('Repita a senha').inputValue(),'senhasegura1234');await page.waitForTimeout(400);await page.getByRole('button',{name:'Salvar senha e entrar'}).click();await page.locator('#f-senha .erro',{hasText:'Restam 4'}).waitFor();
   await page.getByLabel('Código recebido').fill('482913');await page.getByRole('button',{name:'Salvar senha e entrar'}).click();
   await page.locator('#t-inicio').waitFor();
-  assert.deepEqual(api.find(b=>b.acao==='senha'&&b.codigo==='482913'),{acao:'senha',cpf:'123.456.789-09',codigo:'482913',senha:'senha1234'});
+  assert.deepEqual(api.find(b=>b.acao==='senha'&&b.codigo==='482913'),{acao:'senha',cpf:'123.456.789-09',codigo:'482913',senha:'senhasegura1234'});
   // Financeiro (aba inicial)
   await page.locator('#aba-financeiro:not([hidden])').waitFor();assert.equal(await page.locator('[data-aba=financeiro]').getAttribute('aria-current'),'page');
   let txt=await page.locator('#t-inicio').innerText();
@@ -75,7 +75,7 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await page.getByRole('button',{name:'Sair'}).click();await page.locator('#t-entrar').waitFor();
   await page.locator('#f-entrar [name=cpf]').fill('12345678909');await page.locator('#f-entrar [name=senha]').fill('errada');await page.getByRole('button',{name:'Entrar'}).click();
   await page.locator('#f-entrar .erro',{hasText:'CPF ou senha incorretos'}).waitFor();
-  await page.locator('#f-entrar [name=senha]').fill('senha1234');await page.getByRole('button',{name:'Entrar'}).click();await page.locator('#t-inicio').waitFor();
+  await page.locator('#f-entrar [name=senha]').fill('senhasegura1234');await page.getByRole('button',{name:'Entrar'}).click();await page.locator('#t-inicio').waitFor();
   // Recarregar mantém o login
   await page.reload();await page.locator('#t-inicio').waitFor();
   assert.deepEqual(erros,[]);await page.close();}

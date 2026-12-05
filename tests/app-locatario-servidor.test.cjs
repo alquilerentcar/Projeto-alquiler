@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 process.env.SUPABASE_SERVICE_ROLE_KEY='srv-teste';process.env.GMAIL_USER='empresa@exemplo.test';process.env.GMAIL_APP_PASSWORD='abcd efgh ijkl mnop';
 const emails=[];let falharEmail=false,falharWa=false;
 require.cache[require.resolve('nodemailer')]={id:'nodemailer',filename:'nodemailer',loaded:true,exports:{createTransport:cfg=>({sendMail:async m=>{if(falharEmail)throw Object.assign(new Error('x'),{code:'EAUTH'});emails.push({cfg,m});}})}};process.env.WHATSAPP_TOKEN='wa-teste';process.env.WHATSAPP_NUMERO_ID='999';
-const chamadas=[];let situacao='enviar',conferir={situacao:'ok',empresa_id:'e1',cliente_id:'c1',auth_user_id:null,email_login:'locatario.c1@app.grupoalquiler.com.br'},senhaCerta='senha1234';
+const chamadas=[];let situacao='enviar',conferir={situacao:'ok',empresa_id:'e1',cliente_id:'c1',auth_user_id:null,email_login:'locatario.c1@app.grupoalquiler.com.br'},senhaCerta='senhasegura1234';
 global.fetch=async(url,init={})=>{url=String(url);const body=init.body&&typeof init.body==='string'?JSON.parse(init.body):null;chamadas.push({url,method:init.method,headers:init.headers,body});
  const ok=(j,st=200)=>new Response(JSON.stringify(j),{status:st,headers:{'content-type':'application/json'}});
  if(url.endsWith('/rpc/app_codigo_pedir'))return ok(situacao==='enviar'?{situacao,codigo:'482913',telefone:'5592999990000',telefone_final:'0000',email:'ana@exemplo.test',email_mascara:'an***@exemplo.test',primeiro_nome:'Ana',empresa:'ALQUILER',ja_tem_senha:false}:{situacao});
@@ -33,7 +33,7 @@ const tenta=async(b)=>{try{return await acao(b,'1.2.3.4');}catch(e){return {erro
  situacao='limite';r=await tenta({acao:'codigo',cpf:'12345678909',nascimento:'1990-05-20'});assert.equal(r.status,429);
  r=await tenta({acao:'codigo',cpf:'123',nascimento:'1990-05-20'});assert.match(r.erro,/11 números/);
  // Senha nova
- r=await tenta({acao:'senha',cpf:'12345678909',codigo:'482913',senha:'curta'});assert.match(r.erro,/8 caracteres/);
+ r=await tenta({acao:'senha',cpf:'12345678909',codigo:'482913',senha:'curta'});assert.match(r.erro,/12 caracteres/);
  r=await tenta({acao:'senha',cpf:'12345678909',codigo:'482913',senha:senhaCerta});assert.deepEqual(r.sessao,{access_token:'at',refresh_token:'rt',expires_in:3600});
  const cria=chamadas.find(c=>c.url.endsWith('/auth/v1/admin/users'));assert.equal(cria.body.email,'locatario.c1@app.grupoalquiler.com.br');assert.equal(cria.body.email_confirm,true);assert.equal(cria.body.app_metadata.tipo,'locatario');
  assert.deepEqual(chamadas.find(c=>c.url.endsWith('/rpc/app_vincular_login')).body,{p_empresa:'e1',p_cliente:'c1',p_auth:'auth-novo'});
@@ -44,7 +44,7 @@ const tenta=async(b)=>{try{return await acao(b,'1.2.3.4');}catch(e){return {erro
  // Entrar
  r=await tenta({acao:'entrar',cpf:'123.456.789-09',senha:senhaCerta});assert.ok(r.sessao);
  assert.equal(chamadas.filter(c=>c.url.endsWith('/rpc/app_login_resultado')).at(-1).body.p_ok,true);
- r=await tenta({acao:'entrar',cpf:'12345678909',senha:'errada123'});assert.equal(r.status,401);assert.match(r.erro,/CPF ou senha incorretos/);
+ r=await tenta({acao:'entrar',cpf:'12345678909',senha:'errada123456789'});assert.equal(r.status,401);assert.match(r.erro,/CPF ou senha incorretos/);
  assert.equal(chamadas.filter(c=>c.url.endsWith('/rpc/app_login_resultado')).at(-1).body.p_ok,false,'erro de senha conta no limite');
  assert.ok(!chamadas.some(c=>c.url.includes('/token')&&c.headers.apikey==='srv-teste'),'login do locatário não usa a chave de serviço');
  // Arquivos: o banco confere com o login do locatário; só o que é dele ganha link de 5 minutos

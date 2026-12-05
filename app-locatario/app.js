@@ -28,6 +28,7 @@ enviar($('#f-cpf'),async d=>{if(!d.nascimento)throw new Error('Informe a data de
  $('#senha-sub').textContent=`${r.nome?r.nome+', m':'M'}andamos um código para ${onde}. Ele vale 10 minutos.${r.ja_tem_senha?' A senha nova vai substituir a antiga.':''}`;
  $('#f-senha').reset();mostrar('t-senha');});
 enviar($('#f-senha'),async d=>{if(d.senha!==d.senha2)throw new Error('As duas senhas não são iguais.');
+ if(String(d.senha).length<12||!/[A-Za-z]/.test(d.senha)||!/\d/.test(d.senha))throw new Error('A senha precisa ter pelo menos 12 caracteres, com letras e números.');
  const r=await servidor({acao:'senha',cpf:cpfPrimeiroAcesso,codigo:d.codigo,senha:d.senha});await db.auth.setSession(r.sessao);$('#f-senha').reset();await abrirInicio();});
 $('#sair').addEventListener('click',async()=>{await db.auth.signOut().catch(()=>{});mostrar('t-entrar');});
 

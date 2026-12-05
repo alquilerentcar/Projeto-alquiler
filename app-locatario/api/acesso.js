@@ -47,9 +47,12 @@ async function entrarSupabase(email,senha){
 
 async function admin(caminho,metodo,corpo){
  const r=await fetch(SUPABASE_URL+'/auth/v1/admin/'+caminho,{method:metodo,headers:servico(),body:JSON.stringify(corpo),signal:AbortSignal.timeout(15000)});
- const j=await r.json().catch(()=>({}));if(!r.ok){console.error('auth admin',r.status,j?.msg||j?.message||j?.error_code);throw falha(503,'Não foi possível salvar a senha agora. Tente de novo.');}return j;}
+ const j=await r.json().catch(()=>({}));if(!r.ok){console.error('auth admin',r.status,j?.msg||j?.message||j?.error_code);
+  if(r.status===422)throw falha(400,'A senha não foi aceita: use pelo menos 12 caracteres, com letras e números, e peça um código novo.');
+  throw falha(503,'Não foi possível salvar a senha agora. Tente de novo.');}return j;}
 
-const senhaValida=s=>typeof s==='string'&&s.length>=8&&s.length<=72&&/[A-Za-z]/.test(s)&&/\d/.test(s);
+// O login do Supabase deste projeto exige pelo menos 12 caracteres.
+const senhaValida=s=>typeof s==='string'&&s.length>=12&&s.length<=72&&/[A-Za-z]/.test(s)&&/\d/.test(s);
 const nascimentoValido=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))&&!Number.isNaN(Date.parse(s+'T12:00:00Z'));
 const MSG={nao_confere:'Não encontramos um cadastro liberado com esse CPF e essa data de nascimento. Confira os dados ou fale com a locadora.',
  limite:'Muitas tentativas. Espere uma hora e tente de novo, ou fale com a locadora.',sem_celular:'Seu cadastro está sem e-mail. Fale com a locadora para atualizar.',
@@ -85,7 +88,7 @@ async function acao(body,ip,autorizacao){
   return {ok:true,email:r.email_mascara,nome:r.primeiro_nome,ja_tem_senha:r.ja_tem_senha};}
  if(body.acao==='senha'){
   if(!/^\d{6}$/.test(String(body.codigo||'')))throw falha(400,'O código tem 6 números.');
-  if(!senhaValida(body.senha))throw falha(400,'A senha precisa ter pelo menos 8 caracteres, com letras e números.');
+  if(!senhaValida(body.senha))throw falha(400,'A senha precisa ter pelo menos 12 caracteres, com letras e números.');
   const r=await rpc('app_codigo_conferir',{p_cpf:cpf,p_codigo:String(body.codigo),p_ip:ip});
   if(r?.situacao!=='ok')throw falha(400,(MSG[r?.situacao]||MSG.expirado)+(r?.restam!=null?` Restam ${r.restam} tentativa(s).`:''));
   let authId=r.auth_user_id;

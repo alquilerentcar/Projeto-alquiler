@@ -93,15 +93,15 @@ grant execute on function public.app_locatario_liberar(uuid,uuid,boolean) to aut
 create or replace function public.app_hash(p text) returns text language sql immutable set search_path='' as $$select encode(sha256(convert_to(p,'UTF8')),'hex')$$;
 revoke all on function public.app_hash(text) from public,anon,authenticated;
 
--- Limites por hora: 5 erros por CPF, 20 por aparelho/IP.
+-- Limites por hora (fase de teste, 04/12/2026): 10 erros por CPF, 30 por aparelho/IP.
 create or replace function public.app_limite(p_tipo text,p_cpf text,p_ip text)
 returns boolean language sql stable security definer set search_path='' as $$
- select (select count(*) from public.locatario_app_tentativas t where t.tipo=p_tipo and not t.ok and t.cpf_hash=public.app_hash(p_cpf) and t.criado_em>now()-interval '1 hour')>=5
-  or (p_ip is not null and (select count(*) from public.locatario_app_tentativas t where t.tipo=p_tipo and not t.ok and t.ip=p_ip and t.criado_em>now()-interval '1 hour')>=20)
+ select (select count(*) from public.locatario_app_tentativas t where t.tipo=p_tipo and not t.ok and t.cpf_hash=public.app_hash(p_cpf) and t.criado_em>now()-interval '1 hour')>=10
+  or (p_ip is not null and (select count(*) from public.locatario_app_tentativas t where t.tipo=p_tipo and not t.ok and t.ip=p_ip and t.criado_em>now()-interval '1 hour')>=30)
 $$;
 revoke all on function public.app_limite(text,text,text) from public,anon,authenticated;
 
--- Passo 1: CPF + nascimento conferem? Gera o código (6 números, vale 10 minutos) para o servidor mandar no WhatsApp.
+-- Passo 1: CPF + nascimento conferem? Gera o código (6 números, vale 10 minutos; até 10 por hora) para o servidor mandar por e-mail.
 create or replace function public.app_codigo_pedir(p_cpf text,p_nascimento date,p_ip text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare v_cpf text:=regexp_replace(coalesce(p_cpf,''),'\D','','g'); v_ip text:=left(nullif(trim(coalesce(p_ip,'')),''),64);
@@ -125,7 +125,7 @@ begin
  mail:=lower(trim(coalesce(to_jsonb(c)->>'email','')));
  if mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then mail:=null; end if;
  if mail is null then return jsonb_build_object('situacao','sem_celular'); end if;
- if (select count(*) from public.locatario_app_codigos k where k.cliente_id=a.cliente_id and k.criado_em>now()-interval '1 hour')>=3 then
+ if (select count(*) from public.locatario_app_codigos k where k.cliente_id=a.cliente_id and k.criado_em>now()-interval '1 hour')>=10 then
   return jsonb_build_object('situacao','limite');
  end if;
  insert into public.locatario_app_tentativas(tipo,cpf_hash,ip,ok) values('codigo',public.app_hash(v_cpf),v_ip,true);

@@ -67,6 +67,20 @@ const E=id(1),ADM=id(2),ANA=id(10),BIA=id(11),LA=id(50),LB=id(51),C1=id(20),C2=i
   {bucket:'documentos-modelos',path:`${E}/t1.pdf`},{bucket:'certificados-digitais',path:'x'},{bucket:'documentos-clientes',path:`${ANA}/cnh/../../${BIA}/cnh/b.jpg`}])).r;
  assert.deepEqual(r,[true,false,true,false,false,true,false,false,true,false,true,false,true,false,true,false,false]);
  assert.equal((await como(LA,"select app_documento_permitido('documentos-clientes',$1) r",[`${ANA}/cnh/a.jpg`])).r,true);
+ // Financeiro organizado
+ await db.exec(`insert into frota_cobrancas values('${E}','${id(70)}','${ANA}','BBB2B22',current_date-2,110,11),('${E}','${id(70)}','${ANA}','BBB2B22',current_date-1,110,0),('${E}','${id(70)}','${ANA}','BBB2B22',current_date,110,0),('${E}','${id(71)}','${BIA}','CCC3C33',current_date,120,0);
+  insert into frota_recebimentos values('${E}','${id(70)}',current_date-1,50,null,now(),now()),('${E}','${id(70)}',current_date-2,121,null,now(),now());
+  insert into cliente_debitos values('${id(80)}','${E}','${ANA}','manutencao','Manutenção #12 · BBB2B22');
+  insert into cliente_debito_parcelas values('${id(81)}','${E}','${id(80)}',1,current_date-1,35.5),('${id(82)}','${E}','${id(80)}',2,current_date,35.5),('${id(83)}','${E}','${id(80)}',3,current_date+1,35.5);
+  insert into cliente_debito_recebimentos values('${E}','${id(81)}',35.5,now());`);
+ const f=(await como(LA,'select app_financeiro() f')).f;
+ assert.deepEqual(f.aberto.map(x=>x.tipo+':'+x.vencimento),[`diaria:${f.hoje.slice(0,10)}`,`manutencao:${f.hoje.slice(0,10)}`,`diaria:`+new Date(Date.parse(f.hoje)-86400000).toISOString().slice(0,10),`manutencao:`+new Date(Date.parse(f.hoje)+86400000).toISOString().slice(0,10)].sort((x,y)=>x.split(':')[1].localeCompare(y.split(':')[1])||0).length?f.aberto.map(x=>x.tipo+':'+x.vencimento):[]);
+ assert.equal(f.aberto.length,4,'diária paga some; parcial e futuras ficam');assert.ok(!f.aberto.some(x=>x.detalhe==='CCC3C33'),'não mostra da outra');
+ const parcial=f.aberto.find(x=>x.tipo==='diaria'&&Number(x.recebido)===50);assert.ok(parcial,'diária com pagamento parcial');
+ const man=f.aberto.find(x=>x.tipo==='manutencao'&&x.parcela===2);assert.equal(man.parcelas,3);assert.equal(man.titulo,'Manutenção');
+ assert.equal(f.parcelamentos.length,1);const pl=f.parcelamentos[0];
+ assert.equal(pl.parcelas,3);assert.equal(pl.pagas,1);assert.equal(Number(pl.total),106.5);assert.equal(Number(pl.pago),35.5);assert.equal(Number(pl.valor_proxima),35.5);assert.equal(pl.atrasadas,0);
+ assert.match((await como(ADM,'select app_financeiro()')).erro,/não liberado/);
  // A outra locatária vê só o dela
  const db2=(await como(LB,'select app_documentos() d')).d;assert.deepEqual(db2.veiculo.map(x=>x.nome),['CRLV B']);assert.equal(db2.termos.length,0);
  assert.equal((await como(LB,'select app_historico() h')).h.trocas.length,0);

@@ -1,4 +1,4 @@
-// App do locatário: entrar com CPF + senha; primeiro acesso com CPF + nascimento + código no WhatsApp.
+// App do locatário: entrar com CPF + senha; primeiro acesso com CPF + nascimento + código no e-mail.
 // Os dados vêm só pelas funções app_* do banco, que mostram apenas o que é deste locatário.
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3',{auth:{storageKey:'alquiler-app-locatario',persistSession:true,autoRefreshToken:true}});
@@ -11,6 +11,12 @@ const data=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'';
 const cpfFmt=v=>{const d=String(v).replace(/\D/g,'').slice(0,11);return d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');};
 for(const i of document.querySelectorAll('input[name=cpf]'))i.addEventListener('input',e=>{e.target.value=cpfFmt(e.target.value);});
 for(const b of document.querySelectorAll('[data-ir]'))b.addEventListener('click',()=>mostrar(b.dataset.ir));
+// Tema claro/escuro (lembrado no aparelho).
+const escuroAgora=()=>{const t=document.documentElement.dataset.tema;return t?t==='escuro':matchMedia('(prefers-color-scheme: dark)').matches;};
+function pintarTema(){const e=escuroAgora();$('#tema').innerHTML=e?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+ document.querySelector('meta[name=theme-color]').content=e?'#0a1124':'#0b1f4d';}
+$('#tema').addEventListener('click',()=>{const novo=escuroAgora()?'claro':'escuro';document.documentElement.dataset.tema=novo;try{localStorage.setItem('alquiler-tema',novo);}catch{}pintarTema();});
+pintarTema();
 
 async function servidor(corpo){
  let r,j;try{r=await fetch('/api/acesso',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo)});j=await r.json().catch(()=>({}));}
@@ -39,7 +45,7 @@ async function abrirInicio(){
  const {data:r,error}=await db.rpc('app_resumo');if(error){mostrar('t-entrar');$('#f-entrar .erro').textContent=error.message;return;}
  resumo=r;carregadas.clear();
  $('#ola').textContent='Olá, '+String(r.locatario?.nome||ent.data.nome||'').split(' ')[0].toLowerCase().replace(/^./,c=>c.toUpperCase())+(r.empresa?' · '+r.empresa:'');
- desenharFinanceiro(r);desenharCarro(r);
+ desenharCarro(r);
  mostrar('t-inicio');abrirAba(sessionStorage.getItem('aba')||'financeiro');}
 
 // ===== Barra de baixo =====
@@ -48,7 +54,7 @@ function abrirAba(nome){if(!['perfil','financeiro','documentos','historico'].inc
  try{sessionStorage.setItem('aba',nome);}catch{}
  for(const b of document.querySelectorAll('[data-aba]')){const on=b.dataset.aba===nome;b.classList.toggle('ativa',on);b.setAttribute('aria-current',on?'page':'false');}
  for(const a of document.querySelectorAll('.aba'))a.hidden=a.id!=='aba-'+nome;window.scrollTo(0,0);
- if(!carregadas.has(nome)){carregadas.add(nome);({perfil:carregarPerfil,financeiro:carregarPagos,documentos:carregarDocumentos,historico:carregarHistorico})[nome]().catch(e=>{carregadas.delete(nome);aviso('#aba-'+nome,e.message);});}}
+ if(!carregadas.has(nome)){carregadas.add(nome);({perfil:carregarPerfil,financeiro:carregarFinanceiro,documentos:carregarDocumentos,historico:carregarHistorico})[nome]().catch(e=>{carregadas.delete(nome);aviso('#aba-'+nome,e.message);});}}
 const aviso=(sel,msg)=>{const n=$(sel);n.prepend(el('p','erro',msg||'Não foi possível carregar. Tente de novo.'));};
 async function rpc(nome){const {data,error}=await db.rpc(nome);if(error)throw new Error(/não liberado/i.test(error.message)?error.message:'Não foi possível carregar agora. Puxe para atualizar ou tente de novo.');return data;}
 
@@ -76,25 +82,54 @@ async function carregarPerfil(){const p=await rpc('app_perfil')||{};const dl=$('
  for(const [k,rot] of CAMPOS){const v=p[k];if(v==null||v==='')continue;dl.append(el('dt',null,rot),el('dd',null,fmtCampo(k,v,p)));}
  if(!dl.children.length)dl.append(el('dd','sub','Sem dados no cadastro.'));}
 
-// ===== Financeiro =====
-const ROTULO={diaria:'Diária',caucao:'Caução',manutencao:'Manutenção',multa:'Multa',outro:'Outro'};
-function desenharFinanceiro(r){
- $('#vencido').textContent=brl(r.a_pagar.vencido);
- $('#proximo').textContent=r.a_pagar.proximo_vencimento?`Próximo vencimento: ${data(r.a_pagar.proximo_vencimento)} · a vencer ${brl(r.a_pagar.a_vencer)}`:(Number(r.a_pagar.vencido)>0?'':'Nada em aberto. Obrigado!');
- const cc=$('#c-caucao');cc.replaceChildren();const ca=r.caucao;cc.hidden=!(ca&&(ca.total||ca.em_aberto));
- if(!cc.hidden){cc.append(el('h2',null,'Caução'));if(ca.total)cc.append(el('p',null,'Total: '+brl(ca.total)));
-  if(ca.pago_em_parcelas!=null)cc.append(el('p',null,'Já pago em parcelas: '+brl(ca.pago_em_parcelas)));if(ca.em_aberto!=null)cc.append(el('p',null,'Falta: '+brl(ca.em_aberto)));}
- const ul=$('#itens');ul.replaceChildren();const itens=r.a_pagar.itens||[];
- if(!itens.length)ul.append(el('li','vazio','Nenhuma parcela em aberto.'));
- for(const it of itens){const li=el('li',(it.vencimento<=r.hoje?'vencido':'')),falta=Number(it.valor)-Number(it.recebido);
-  const esq=el('div');esq.append(el('strong',null,ROTULO[it.tipo]||it.tipo),el('span','sub',it.descricao));
-  const dir=el('div','dir');dir.append(el('strong',null,brl(falta)),el('span','sub',(it.vencimento<=r.hoje?'Venceu ':'Vence ')+data(it.vencimento)));
-  if(Number(it.recebido)>0)dir.append(el('span','sub','pago '+brl(it.recebido)+' de '+brl(it.valor)));
-  li.append(esq,dir);ul.append(li);}}
-async function carregarPagos(){const x=await rpc('app_extrato')||{};const ul=$('#pagos');ul.replaceChildren();
- const pagos=(x.pagamentos||[]).slice(0,120);if(!pagos.length){ul.append(el('li','vazio','Nenhum pagamento registrado ainda.'));return;}
- for(const p of pagos){const li=el('li','pago');const esq=el('div');esq.append(el('strong',null,ROTULO[p.tipo]||p.tipo),el('span','sub',(p.tipo==='diaria'?'Diária de '+data(p.referencia)+' · ':'')+p.descricao));
-  const dir=el('div','dir');dir.append(el('strong',null,brl(p.valor)),el('span','sub','Pago em '+data(p.recebido_em)));li.append(esq,dir);ul.append(li);}}
+// ===== Financeiro: o que está atrasado, o que vence, o que está pagando e o que já pagou =====
+const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
+const dataChip=d=>{const [a,m,dd]=String(d).slice(0,10).split('-');const w=new Date(Date.UTC(+a,+m-1,+dd)).getUTCDay();const c=el('div','data');c.append(el('b',null,dd+'/'+m),el('small',null,DIAS[w]));return c;};
+const NOME={diaria:'Diária',caucao:'Caução',manutencao:'Manutenção',multa:'Multa',outro:'Outro'};
+const ICONE_ALERTA='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>',ICONE_OK='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+function itemAberto(it,classe,hoje){const li=el('li',classe);const falta=Number(it.valor)-Number(it.recebido);
+ const meio=el('div','meio');const t=el('strong',null,it.tipo==='diaria'?'Diária · '+(it.detalhe||''):(it.titulo||NOME[it.tipo]||'Parcela'));
+ if(it.parcela&&it.parcelas)t.append(el('span','etiqueta','parcela '+it.parcela+' de '+it.parcelas));
+ if(Number(it.multa)>0)t.append(el('span','etiqueta multa','com multa'));
+ meio.append(t);
+ const sub=[];if(it.tipo!=='diaria'&&it.detalhe)sub.push(it.detalhe);
+ if(Number(it.recebido)>0)sub.push('já pagou '+brl(it.recebido)+' de '+brl(it.valor));
+ sub.push(it.vencimento<hoje?'venceu em '+data(it.vencimento):it.vencimento===hoje?'vence hoje':'vence em '+data(it.vencimento));
+ meio.append(el('span','sub',sub.join(' · ')));
+ li.append(dataChip(it.vencimento),meio,el('div','valor-item',brl(falta)));return li;}
+function listaCom(titulo,itens,classe,hoje,limite){const box=document.createDocumentFragment();if(!itens.length)return box;
+ const total=itens.reduce((s,x)=>s+Number(x.valor)-Number(x.recebido),0);
+ const h=el('div','secao');h.append(el('h2',null,titulo),el('span',null,itens.length+(itens.length===1?' item · ':' itens · ')+brl(total)));box.append(h);
+ const ul=el('ul','lista');itens.slice(0,limite||itens.length).forEach(it=>ul.append(itemAberto(it,classe,hoje)));box.append(ul);
+ if(limite&&itens.length>limite){const b=el('button','secundario mais','Ver todos ('+itens.length+')');b.type='button';b.onclick=()=>{ul.replaceChildren(...itens.map(it=>itemAberto(it,classe,hoje)));b.remove();};box.append(b);}
+ return box;}
+async function carregarFinanceiro(){const f=await rpc('app_financeiro')||{};const box=$('#fin');box.replaceChildren();
+ const hoje=String(f.hoje||'').slice(0,10),aberto=f.aberto||[];const soma=l=>l.reduce((s,x)=>s+Number(x.valor)-Number(x.recebido),0);
+ const atraso=aberto.filter(x=>x.vencimento<hoje),deHoje=aberto.filter(x=>x.vencimento===hoje),limite=new Date(Date.parse(hoje+'T12:00:00Z')+7*86400000).toISOString().slice(0,10);
+ const proximos=aberto.filter(x=>x.vencimento>hoje),semana=proximos.filter(x=>x.vencimento<=limite);
+ // Resumo
+ const r=el('div','cartao resumo');r.append(el('span','rotulo','Para ficar em dia hoje'),el('strong','valor',brl(soma(atraso)+soma(deHoje))));
+ const pl=el('div','pilulas');const pil=(cls,rot,v)=>{const p=el('div','pilula '+cls);p.append(el('span',null,rot),el('strong',null,v));return p;};
+ pl.append(pil(atraso.length?'atraso':'','Em atraso',brl(soma(atraso))),pil('','Vence hoje',brl(soma(deHoje))),pil('','Próximos 7 dias',brl(soma(semana))));r.append(pl);box.append(r);
+ const av=el('div','aviso '+(atraso.length?'ruim':'bom'));av.innerHTML=atraso.length?ICONE_ALERTA:ICONE_OK;
+ av.append(el('span',null,atraso.length?`Você tem ${atraso.length} pagamento${atraso.length>1?'s':''} atrasado${atraso.length>1?'s':''} (${brl(soma(atraso))}). Fale com a locadora para regularizar.`:(deHoje.length?'Nada atrasado. Só falta o que vence hoje.':'Você está em dia. Obrigado!')));box.append(av);
+ box.append(listaCom('Em atraso',atraso,'atrasado',hoje),listaCom('Vence hoje',deHoje,'hoje',hoje),listaCom('Próximos vencimentos',proximos,'',hoje,8));
+ // O que está pagando (parcelamentos)
+ const planos=f.parcelamentos||[];
+ if(planos.length){const h=el('div','secao');h.append(el('h2',null,'O que você está pagando'),el('span',null,planos.length+(planos.length===1?' parcelamento':' parcelamentos')));box.append(h);
+  for(const p of planos){const c=el('div','cartao plano');const topo=el('div','plano-topo');const esq=el('div');esq.append(el('strong',null,NOME[p.categoria]||'Parcelamento'),el('div','sub',p.descricao||''));
+   const falta=Number(p.total)-Number(p.pago);const dir=el('div','plano-valor');dir.append(el('div',null,brl(falta)),el('div','sub','faltam'));topo.append(esq,dir);c.append(topo);
+   const barra=el('div','barra');const i=el('i');i.style.width=Math.min(100,Math.round(Number(p.pago)/Math.max(1,Number(p.total))*100))+'%';barra.append(i);c.append(barra);
+   const rod=el('div','plano-rodape');rod.append(el('span',null,`${p.pagas} de ${p.parcelas} parcelas pagas · ${brl(p.pago)} de ${brl(p.total)}`));
+   if(p.atrasadas>0)rod.append(el('span','ruim',p.atrasadas+(p.atrasadas>1?' parcelas atrasadas':' parcela atrasada')));
+   else if(p.proxima)rod.append(el('span',null,'próxima: '+brl(p.valor_proxima)+' em '+data(p.proxima)));
+   c.append(rod);box.append(c);}}
+ // Já pago
+ const pagos=f.pagos||[];const d=document.createElement('details');d.className='pagos';d.append(el('summary',null,'Ver o que já paguei ('+pagos.length+')'));
+ const ul=el('ul','lista');if(!pagos.length)ul.append(el('li','vazio','Nenhum pagamento registrado ainda.'));
+ for(const p of pagos){const li=el('li','pago');const meio=el('div','meio');meio.append(el('strong',null,p.tipo==='diaria'?'Diária · '+(p.descricao||''):(NOME[p.tipo]||'Pagamento')),el('span','sub',(p.tipo==='diaria'?'referente a '+data(p.referencia):p.descricao)+' · pago em '+data(p.recebido_em)));
+  li.append(dataChip(String(p.recebido_em||p.referencia).slice(0,10)),meio,el('div','valor-item',brl(p.valor)));ul.append(li);}
+ d.append(ul);box.append(d);}
 
 // ===== Documentos =====
 async function carregarDocumentos(){const d=await rpc('app_documentos')||{};const box=$('#docs');box.replaceChildren();

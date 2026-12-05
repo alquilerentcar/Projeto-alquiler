@@ -11,6 +11,13 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
    locacao:{diaria:145},caucao:{total:1500,em_aberto:900,pago_em_parcelas:600},a_pagar:{vencido:180,a_vencer:35.5,proximo_vencimento:'2026-12-05',itens:[
     {tipo:'diaria',descricao:'Diária · ABC1D23',vencimento:'2026-12-04',valor:145,recebido:0},{tipo:'manutencao',descricao:'Manutenção #12 · ABC1D23 · parcela 3',vencimento:'2026-12-03',valor:35.5,recebido:0.5},
     {tipo:'manutencao',descricao:'Manutenção #12 · ABC1D23 · parcela 4',vencimento:'2026-12-05',valor:35.5,recebido:0}]}},error:null};
+  if(n==='app_financeiro')return {data:{hoje:'2026-12-04',aberto:[
+    {tipo:'diaria',titulo:'Diária',detalhe:'ABC1D23',vencimento:'2026-12-02',valor:156.5,multa:11.5,recebido:0},
+    {tipo:'manutencao',titulo:'Manutenção',detalhe:'Manutenção #12 · ABC1D23',vencimento:'2026-12-03',valor:35.5,multa:0,recebido:0.5,parcela:3,parcelas:10},
+    {tipo:'diaria',titulo:'Diária',detalhe:'ABC1D23',vencimento:'2026-12-04',valor:145,multa:0,recebido:0},
+    {tipo:'manutencao',titulo:'Manutenção',detalhe:'Manutenção #12 · ABC1D23',vencimento:'2026-12-05',valor:35.5,multa:0,recebido:0,parcela:4,parcelas:10}],
+   parcelamentos:[{id:'d1',categoria:'manutencao',descricao:'Manutenção #12 · ABC1D23',parcelas:10,pagas:2,total:355,pago:71.5,proxima:'2026-12-03',valor_proxima:35.5,atrasadas:1}],
+   pagos:[{tipo:'diaria',descricao:'ABC1D23',referencia:'2026-12-01',valor:145,recebido_em:'2026-12-01T15:00:00Z'}]},error:null};
   if(n==='app_perfil')return {data:{nome_completo:'ANA MARIA SOUZA',cpf:'12345678909',data_nascimento:'1990-05-20',contato_1_numero:'(92) 99999-0000',cidade:'MANAUS',uf:'AM',endereco:'RUA A',numero:'10',cnh_validade:'2028-01-31'},error:null};
   if(n==='app_extrato')return {data:{cobrancas:[],pagamentos:[{tipo:'diaria',descricao:'ABC1D23',referencia:'2026-12-02',valor:145,recebido_em:'2026-12-02T15:00:00Z'},{tipo:'caucao',descricao:'Caução · parcela 1',referencia:'2026-11-30',valor:25,recebido_em:'2026-11-30T15:00:00Z'}]},error:null};
   if(n==='app_documentos')return {data:{veiculo:[{nome:'CRLV 2026',tipo:'crlv',validade:'2026-12-31',bucket:'documentos-veiculos',path:'e/c/crlv.pdf'}],cnh:[{nome:'CNH',bucket:'documentos-clientes',path:'cli/cnh/a.jpg'}],
@@ -48,11 +55,22 @@ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   assert.deepEqual(api.find(b=>b.acao==='senha'&&b.codigo==='482913'),{acao:'senha',cpf:'123.456.789-09',codigo:'482913',senha:'senhasegura1234'});
   // Financeiro (aba inicial)
   await page.locator('#aba-financeiro:not([hidden])').waitFor();assert.equal(await page.locator('[data-aba=financeiro]').getAttribute('aria-current'),'page');
-  let txt=await page.locator('#t-inicio').innerText();
-  assert.match(txt,/Olá, Ana · ALQUILER/);assert.match(txt,/R\$\s180,00/);assert.match(txt,/Próximo vencimento: 05\/12\/2026/);
-  assert.match(txt,/Falta: R\$\s900,00/);assert.match(txt,/Manutenção #12 · ABC1D23 · parcela 3/);assert.match(txt,/R\$\s35,00/,'mostra o que falta da parcela');assert.match(txt,/Venceu 03\/12\/2026/);
-  assert.equal(await page.locator('#itens li').count(),3);assert.equal(await page.locator('#itens li.vencido').count(),2);
-  await page.locator('#pagos li.pago').first().waitFor();txt=await page.locator('#pagos').innerText();assert.match(txt,/Diária de 02\/12\/2026/);assert.match(txt,/Pago em 30\/11\/2026/);
+  await page.locator('#fin .resumo').waitFor();let txt=await page.locator('#t-inicio').innerText();
+  assert.match(txt,/Olá, Ana · ALQUILER/);
+  assert.match(txt,/Para ficar em dia hoje\s*R\$\s336,50/,'atraso (156,50 + 35,00) + hoje (145,00)');
+  assert.match(txt,/Em atraso\s*R\$\s191,50/);assert.match(txt,/Vence hoje\s*R\$\s145,00/);assert.match(txt,/Próximos 7 dias\s*R\$\s35,50/);
+  assert.match(txt,/Você tem 2 pagamentos atrasados/);
+  assert.equal(await page.locator('#fin li.atrasado').count(),2);assert.equal(await page.locator('#fin li.hoje').count(),1);
+  assert.match(txt,/parcela 3 de 10/);assert.match(txt,/com multa/);assert.match(txt,/já pagou R\$\s0,50 de R\$\s35,50/);
+  assert.match(txt,/O que você está pagando/);assert.match(txt,/2 de 10 parcelas pagas/);assert.match(txt,/1 parcela atrasada/);assert.match(txt,/R\$\s283,50\s*faltam/);
+  assert.equal(await page.locator('#fin .barra i').evaluate(e=>e.style.width),'20%');
+  await page.getByText('Ver o que já paguei (1)').click();assert.match(await page.locator('#fin details').innerText(),/referente a 01\/12\/2026 · pago em 01\/12\/2026/);
+  // Tema escuro e de volta
+  const fundo=()=>page.evaluate(()=>getComputedStyle(document.body).backgroundColor);const antes=await fundo();
+  await page.getByRole('button',{name:'Trocar tema claro/escuro'}).click();assert.notEqual(await fundo(),antes,'tema escuro muda o fundo');
+  await page.reload();await page.locator('#t-inicio').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.tema),'escuro','lembra o tema');
+  await page.getByRole('button',{name:'Trocar tema claro/escuro'}).click();assert.equal(await page.evaluate(()=>document.documentElement.dataset.tema),'claro');
+  assert.equal(await page.locator('#abas button svg').count(),4,'ícones de linha, sem emoji');assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(await page.locator('#abas').innerText()),'sem emoji colorido');
   // Perfil
   await page.getByRole('button',{name:'Perfil'}).click();await page.locator('#perfil-dados dt').first().waitFor();txt=await page.locator('#aba-perfil').innerText();
   assert.match(txt,/FIAT MOBI · ABC1D23/);assert.match(txt,/Diária: R\$\s145,00/);assert.match(txt,/123\.456\.789-09/);assert.match(txt,/20\/05\/1990/);assert.match(txt,/RUA A, 10/);assert.match(txt,/MANAUS - AM/);assert.match(txt,/31\/01\/2028/);

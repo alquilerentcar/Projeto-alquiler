@@ -50,12 +50,12 @@ function selectCompany(id) {
 function renderUsers() {
   const root=$('#access-users');root.replaceChildren();const users=state.usuarios.filter(u=>u.empresa_id===selected);
   for(const user of users) {
-    const tr=document.createElement('tr'),identity=node('td',user.nome);identity.append(node('small',user.email||user.usuario));tr.append(identity,node('td',user.administrador?'Administrador da empresa':'Operador'));
+    const tr=document.createElement('tr'),identity=node('td',user.nome);tr.append(identity,node('td',user.email||user.usuario||''),node('td',user.administrador?'Administrador da empresa':'Operador'));
     const permitted=state.modulos.filter(m=>state.permissoes.some(p=>p.usuario_empresa_id===user.id&&p.modulo_id===m.id&&p.pode_visualizar));
     tr.append(node('td',permitted.map(m=>m.nome+(licensedCodes(selected).includes(m.codigo)?'':' (sem licença)')).join(', ')||'Nenhum'),node('td',user.ativo?'Ativo':'Suspenso'));
     const td=document.createElement('td'),b=node('button','Editar acesso','btn btn-quiet');b.onclick=()=>openUser(user);td.append(b);const reset=node('button','Redefinir senha','btn btn-quiet'),remove=node('button','Excluir acesso','btn btn-quiet');reset.onclick=()=>resetUser(user);remove.onclick=()=>removeUser(user);const emailButton=node('button','Alterar e-mail','btn btn-quiet');emailButton.onclick=()=>openEmail(user);td.append(emailButton,reset,remove);if(control){const deleteAccount=node('button','Excluir conta de todas as empresas','btn btn-quiet');deleteAccount.onclick=()=>removeAccount(user);td.append(deleteAccount);}tr.append(td);root.append(tr);
   }
-  if(!users.length){const tr=document.createElement('tr'),td=node('td',selected?'Nenhum usuário cadastrado.':'Salve a empresa para cadastrar usuários.');td.colSpan=5;tr.append(td);root.append(tr);}
+  if(!users.length){const tr=document.createElement('tr'),td=node('td',selected?'Nenhum usuário cadastrado.':'Salve a empresa para cadastrar usuários.');td.colSpan=6;tr.append(td);root.append(tr);}
 }
 function openUser(user=null) {
   if(busy)return;uf.reset();$('#user-message').textContent='';$('#user-dialog-title').textContent=user?'Editar acesso':'Novo usuário';

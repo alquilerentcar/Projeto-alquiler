@@ -5,6 +5,7 @@ import {closeOccupation} from './encerrar-ocupacao.mjs?v=20261103';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {requireAuth,bindLogout} from './auth-guard.js';
 import {openVehicleHistory} from './frota-km.js?v=20261019-tipos';
+import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {openKmConference} from './frota-km-conferencia.mjs?v=20261204';
 import {money,localDate,fleetStatus,totals} from './frota-core.mjs';
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3');
@@ -20,38 +21,56 @@ async function loadClients(){
 }
 function notify(text){$('#toast').textContent=text;$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),5000);}
 async function rpc(name,args){const {data,error}=await db.rpc(name,{p_empresa:company.id,...args});if(error)throw new Error(error.code==='PGRST202'?'Aplique frota_operacao.sql no Supabase para ativar esta área.':error.message);return data;}
+const ORIGENS={operacao:'Período da frota',contrato:'Locação com contrato',levantamento:'Ocupação informada',livre:'Sem ocupação'};
+const kmDate=v=>v?new Date(v).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'}):'';
+function fleetActions(r){const {car,p,old,o,status,occupied}=r,out=[];
+ const select=document.createElement('select');select.setAttribute('aria-label','Situação do veículo '+car.placa);select.className='fleet-situation-select';
+ for(const value of [...new Set([status,'Disponível','Indisponível','Manutenção','Revisão'])])select.add(new Option(value,value));select.value=status;
+ select.disabled=occupied||car.pendenteCadastro||car.empresa_id!==company.id||['Vendido','Inativo'].includes(car.situacao);select.title=occupied?'Encerre a ocupação ou o período antes de alterar a situação.':'Alterar situação do veículo';select.onchange=()=>editFleetStatus(db,company,car,select.value,load,()=>select.value=status);out.push(select);
+ const history=node('button','Histórico / KM','btn btn-quiet');history.disabled=!!car.pendenteCadastro;history.onclick=()=>timeline(car);out.push(history);
+ const full=node('a','Histórico completo','btn btn-quiet');full.href='/historico?carro='+encodeURIComponent(car.id);out.push(full);
+ const currentOccupation=!old&&(p?.tipo==='locacao'?p:!p?o:null);
+ if(currentOccupation){const edit=node('button','Alterar locatário','btn btn-quiet');edit.onclick=()=>editFleetOccupant(db,company,p?'periodo':'levantamento',currentOccupation,state.clientes,car,load);const end=node('button','Encerrar ocupação','btn btn-quiet');end.onclick=()=>closeOccupation(db,company,p?'periodo':'levantamento',currentOccupation,load);const swap=node('a','Substituir veículo','btn btn-quiet');swap.href='/locacao/substituicao?placa='+encodeURIComponent(car.placa);out.push(edit,end,swap);}
+ else if(old){const end=node('a','Encerrar ocupação','btn btn-quiet');end.href='/locacao/locacoes?encerrar='+encodeURIComponent(old.id);end.title='Conferir devolução e encerramento da locação vinculada';const rental=node('a','Gerenciar locação','btn btn-quiet');rental.href='/locacao/locacoes';out.push(end,rental);}
+ else if(p){if(p.tipo==='manutencao'){const finish=node('a','Concluir manutenção','btn btn-quiet');finish.href='/historico?carro='+encodeURIComponent(car.id)+'&manutencao='+encodeURIComponent(p.id);out.push(finish);}else{const finish=node('button','Concluir período','btn btn-quiet');finish.onclick=()=>open('encerrar',p);out.push(finish);}}
+ else if(!occupied&&car.situacao==='Disponível'){const add=node('button','Registrar ocupação','btn btn-primary');add.onclick=()=>open('iniciar',null,car.id);out.push(add);}
+ const personId=p?.cliente_id||old?.cliente_id||o?.cliente_id;if(personId){const personHistory=node('a','Histórico do locatário','btn btn-quiet');personHistory.href='/historico?cliente='+encodeURIComponent(personId);const terms=node('a','Termos do locatário','btn btn-quiet');terms.href='/locacao/substituicao?cliente='+encodeURIComponent(personId);out.push(personHistory,terms);}
+ return out;}
+const fleetGrid=tabelaPadrao({id:'frota-ocupacoes',arquivo:'frota-e-ocupacoes',vazio:'Nenhum veículo neste filtro.',acoes:fleetActions,aoAbrir:r=>{if(!r.car.pendenteCadastro)timeline(r.car);},colunas:[
+ {k:'placa',t:'Placa',valor:r=>r.car.placa},
+ {k:'modelo',t:'Veículo',valor:r=>r.car.modelo||'Cadastro pendente'},
+ {k:'situacao',t:'Situação',valor:r=>r.status,classe:r=>r.status==='Disponível'?'tp-verde':['Manutenção','Revisão','Indisponível'].includes(r.status)?'tp-laranja':''},
+ {k:'locatario',t:'Locatário atual',valor:r=>r.name||'Sem locatário atual'},
+ {k:'contato',t:'Contato',valor:r=>r.contact||''},
+ {k:'km',t:'KM atual',num:true,valor:r=>r.reading.km==null?'Não informado':Number(r.reading.km).toLocaleString('pt-BR')+' km',ordem:r=>r.reading.km==null?null:Number(r.reading.km)},
+ {k:'km_data',t:'Data do KM',valor:r=>kmDate(r.reading.date),ordem:r=>r.reading.date?Date.parse(r.reading.date):null},
+ {k:'diaria',t:'Diária',num:true,valor:r=>r.daily==null?'A informar':money(r.daily),ordem:r=>r.daily==null?null:Number(r.daily)},
+ {k:'pendencias',t:'Pendências',valor:r=>r.pending.join(' · '),classe:r=>r.pending.length?'tp-laranja':''},
+ {k:'descricao',t:'Manutenção / revisão',valor:r=>r.descricao},
+ {k:'origem',t:'Origem',valor:r=>ORIGENS[r.origin]||''},
+ {k:'proprietario',t:'Proprietário',valor:r=>r.car.proprietario_nome||'Não informado'}]});
+$('#fleet-grid').append(fleetGrid.el);
 $('#fleet-date').value=localDate();$('#fleet-search').value=new URLSearchParams(location.search).get('placa')||'';
 async function load(){const generation=++loadGeneration;$('#fleet-error').textContent='';$('#fleet-new').disabled=true;try{
  const [panel,old,people,km]=await Promise.all([rpc('frota_painel',{}),db.from('locacoes').select('id,carro_id,cliente_id,data_inicio,data_fim,valor_diaria,status').eq('empresa_id',company.id).in('status',['Ativa','Encerrada']),loadClients(),db.from('frota_km').select('carro_id,km,leitura_em').eq('empresa_id',company.id)]);
  if(old.error)throw new Error(old.error.message);if(generation!==loadGeneration)return;state={...panel,readings:km.data||[],clientes:people};legacy=old.data||[];const occupationResult=await db.from('frota_levantamento').select('*').eq('empresa_id',company.id).eq('ativo',true);if(occupationResult.error)throw new Error('Não foi possível consultar as ocupações informadas. Aplique importar-ocupacoes-atuais.sql se ainda não estiver ativo.');if(generation!==loadGeneration)return;state.levantamento=occupationResult.data||[];render();if($('#fleet-finance-details').open)await dues();$('#fleet-new').disabled=false;
- }catch(e){$('#fleet-error').textContent=e.message;$('#fleet-dues').replaceChildren();$('#fleet-cards').replaceChildren();$('#fleet-money').replaceChildren();}}
+ }catch(e){$('#fleet-error').textContent=e.message;$('#fleet-dues').replaceChildren();fleetGrid.definir([]);$('#fleet-money').replaceChildren();}}
 function render(){
- const q=$('#fleet-search').value.toLocaleLowerCase('pt-BR'),filter=$('#fleet-filter').value,body=$('#fleet-cards');body.replaceChildren();const counts={};
+ const q=$('#fleet-search').value.toLocaleLowerCase('pt-BR'),filter=$('#fleet-filter').value;const counts={};
  const cars=state.carros.filter(c=>c.empresa_id===company.id||state.periodos.some(p=>p.carro_id===c.id&&!p.fim)||state.levantamento?.some(r=>r.carro_id===c.id));
  for(const o of state.levantamento||[])if(!cars.some(c=>c.id===o.carro_id||c.placa===o.placa))cars.push({id:'levantamento-'+o.id,placa:o.placa,pendenteCadastro:true});
- cars.sort((a,b)=>a.placa.localeCompare(b.placa));let shown=0;const owner=$('#fleet-owner').value,source=$('#fleet-source').value,onlyPending=$('#fleet-pending').checked;
+ cars.sort((a,b)=>a.placa.localeCompare(b.placa));let shown=0;const gridRows=[];const owner=$('#fleet-owner').value,source=$('#fleet-source').value,onlyPending=$('#fleet-pending').checked;
  for(const car of cars){
   const p=state.periodos.find(p=>p.carro_id===car.id&&!p.fim),old=legacy.find(r=>r.carro_id===car.id&&r.status==='Ativa'),o=state.levantamento?.find(o=>o.carro_id===car.id||o.placa===car.placa),status=fleetStatus(car,p,old||o),name=p?.cliente_id?clientName(p.cliente_id):old?clientName(old.cliente_id):o?.cliente_id?clientName(o.cliente_id):o?.responsavel||'',origin=p?'operacao':old?'contrato':o?'levantamento':'livre';counts[status]=(counts[status]||0)+1;
   const pending=[];if(car.pendenteCadastro)pending.push('Cadastrar veículo');if(o&&!p&&!old){if(!o.cliente_id)pending.push('Vincular locatário');if(!o.inicio)pending.push('Informar início');if(o.diaria==null)pending.push('Informar diária');}const reading=vehicleMileage(car,state.readings||[],state.levantamento||[]);if(reading.km==null)pending.push('Informar KM');
   if(filter&&filter!==status||owner&&owner!==car.proprietario_nome||source&&source!==origin||onlyPending&&!pending.length||!`${car.placa} ${car.modelo||''} ${name} ${car.proprietario_nome||''}`.toLocaleLowerCase('pt-BR').includes(q))continue;shown++;
-  const row=node('tr');row.dataset.status=status;const plate=node('td');plate.append(node('strong',car.placa),node('small',car.modelo||'Cadastro pendente'));plate.title='Proprietário: '+(car.proprietario_nome||'Não informado');
-  const person=node('td');person.append(node('strong',name||'Sem locatário atual'));const contact=state.clientes.find(c=>c.id===(p?.cliente_id||old?.cliente_id||o?.cliente_id))?.contato_1_numero||(!o?.cliente_id?o?.contato:'');if(contact)person.append(node('small',contact));if(pending.length)person.append(node('small',pending.join(' · '),'fleet-pending-note'));
-  const km=node('td');km.append(node('strong',reading.km==null?'Não informado':Number(reading.km).toLocaleString('pt-BR')+' km'),node('small',reading.date?new Date(reading.date).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'}):'Data não informada'));
-  const daily=p?.tipo==='locacao'?p.diaria:old?old.valor_diaria:o?.diaria??car.valor_diaria;const dailyCell=node('td',daily==null?'A informar':money(daily));
-  const statusCell=node('td'),select=document.createElement('select');select.setAttribute('aria-label','Situação do veículo '+car.placa);select.className='fleet-situation-select';
-  for(const value of [...new Set([status,'Disponível','Indisponível','Manutenção','Revisão'])])select.add(new Option(value,value));select.value=status;
-  const occupied=!!p||!!old||!!o||car.ocupado_externo;select.disabled=occupied||car.pendenteCadastro||car.empresa_id!==company.id||['Vendido','Inativo'].includes(car.situacao);select.title=occupied?'Encerre a ocupação ou o período antes de alterar a situação.':'Alterar situação do veículo';select.onchange=()=>editFleetStatus(db,company,car,select.value,load,()=>select.value=status);statusCell.append(select);if(['Manutenção','Revisão'].includes(status))statusCell.append(node('small',car.observacoes||p?.observacoes||'Descrição a informar'));
-  const actionsCell=node('td'),actions=node('div','','fleet-row-actions'),history=node('button','Histórico / KM','btn btn-quiet');history.disabled=!!car.pendenteCadastro;history.onclick=()=>timeline(car);actions.append(history);const full=node('a','Histórico completo','btn btn-quiet');full.href='/historico?carro='+encodeURIComponent(car.id);actions.append(full);
-  const currentOccupation=!old&&(p?.tipo==='locacao'?p:!p?o:null);
-  if(currentOccupation){const edit=node('button','Alterar locatário','btn btn-quiet');edit.onclick=()=>editFleetOccupant(db,company,p?'periodo':'levantamento',currentOccupation,state.clientes,car,load);actions.append(edit);const end=node('button','Encerrar ocupação','btn btn-quiet');end.onclick=()=>closeOccupation(db,company,p?'periodo':'levantamento',currentOccupation,load);actions.append(end);const swap=node('a','Substituir veículo','btn btn-quiet');swap.href='/locacao/substituicao?placa='+encodeURIComponent(car.placa);actions.append(swap);}
-  else if(old){const end=node('a','Encerrar ocupação','btn btn-quiet');end.href='/locacao/locacoes?encerrar='+encodeURIComponent(old.id);end.title='Conferir devolução e encerramento da locação vinculada';actions.append(end);const rental=node('a','Gerenciar locação','btn btn-quiet');rental.href='/locacao/locacoes';actions.append(rental);}
-  else if(p){if(p.tipo==='manutencao'){const finish=node('a','Concluir manutenção','btn btn-quiet');finish.href='/historico?carro='+encodeURIComponent(car.id)+'&manutencao='+encodeURIComponent(p.id);actions.append(finish);}else{const finish=node('button','Concluir período','btn btn-quiet');finish.onclick=()=>open('encerrar',p);actions.append(finish);}}
-  else if(old){const rental=node('a','Gerenciar locação','btn btn-quiet');rental.href='/locacao/locacoes';actions.append(rental);}
-  else if(!occupied&&car.situacao==='Disponível'){const add=node('button','Registrar ocupação','btn btn-primary');add.onclick=()=>open('iniciar',null,car.id);actions.append(add);}
-  const personId=p?.cliente_id||old?.cliente_id||o?.cliente_id;if(personId){const terms=node('a','Termos do locatário','btn btn-quiet');terms.href='/locacao/substituicao?cliente='+encodeURIComponent(personId);const personHistory=node('a','Histórico do locatário','btn btn-quiet');personHistory.href='/historico?cliente='+encodeURIComponent(personId);actions.append(personHistory,terms);}actionsCell.append(actions);row.append(plate,person,km,dailyCell,statusCell,actionsCell);body.append(row);
+  const contact=state.clientes.find(c=>c.id===(p?.cliente_id||old?.cliente_id||o?.cliente_id))?.contato_1_numero||(!o?.cliente_id?o?.contato:'');
+  const daily=p?.tipo==='locacao'?p.diaria:old?old.valor_diaria:o?.diaria??car.valor_diaria;
+  const occupied=!!p||!!old||!!o||car.ocupado_externo;
+  gridRows.push({car,p,old,o,status,name,contact,pending,reading,daily,origin,occupied,descricao:['Manutenção','Revisão'].includes(status)?(car.observacoes||p?.observacoes||'Descrição a informar'):''});
  }
  const metrics=$('#fleet-metrics');metrics.replaceChildren();for(const [label,value]of [['Total',cars.length],['Locados',counts.Locado||0],['Disponíveis',counts.Disponível||0],['Manutenção',counts.Manutenção||0],['Revisão',counts.Revisão||0],['Vendidos',counts.Vendido||0]]){const metric=node('div','','metric');metric.append(node('span',label),node('strong',value));metrics.append(metric);}
- $('#fleet-result-count').textContent=shown+' de '+cars.length+' veículos';if(!shown){const row=node('tr'),cell=node('td','Nenhum veículo neste filtro.');cell.colSpan=6;row.append(cell);body.append(row);}
+ $('#fleet-result-count').textContent=shown+' de '+cars.length+' veículos';fleetGrid.definir(gridRows);
 }
 
 async function dues(){const day=$('#fleet-date').value;if(!day)return;const rows=await rpc('frota_previsto',{p_dia:day});if(day!==$('#fleet-date').value)return;

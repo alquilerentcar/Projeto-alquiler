@@ -33,6 +33,10 @@ files['/frota-km-core.mjs']=['frota-km-core.mjs','text/javascript; charset=utf-8
 files['/frota-km.css']=['frota-km.css','text/css; charset=utf-8'];
 files['/frota-km-conferencia.mjs']=['frota-km-conferencia.mjs','text/javascript; charset=utf-8'];
 files['/frota-rastreador.mjs']=['frota-rastreador.mjs','text/javascript; charset=utf-8'];
+files['/rastreadores.html']=['rastreadores.html','text/html; charset=utf-8'];
+files['/rastreadores.js']=['rastreadores.js','text/javascript; charset=utf-8'];
+files['/rastreadores-core.mjs']=['rastreadores-core.mjs','text/javascript; charset=utf-8'];
+files['/rastreadores.css']=['rastreadores.css','text/css; charset=utf-8'];
 files['/nacionalidade.mjs']=['nacionalidade.mjs','text/javascript; charset=utf-8'];
 files['/barra-topo.mjs']=['barra-topo.mjs','text/javascript; charset=utf-8'];
 files['/tema.css']=['tema.css','text/css; charset=utf-8'];
@@ -295,6 +299,16 @@ async function handler(request,response) {
     catch(error){
       if(error.meta&&phoneNumberId)await rpcUser(request,'whatsapp_registrar_envio',{p_empresa:empresa,p_numero:body.numero_id,p_contato:String(body.para||'').replace(/\D/g,'')||'0',p_tipo:body.arquivo?'document':'text',p_texto:body.texto||null,p_arquivo_nome:body.arquivo?.nome||null,p_wamid:null,p_erro:error.message}).catch(()=>{});
       return json(response,error.status||500,{error:error.status?error.message:'Não foi possível enviar pelo WhatsApp.'});}
+  }
+  // Rastreadores (Strategia): posição de todos os carros e trajeto de um período. Só leitura; quem tem o módulo Locação.
+  if(route==='/api/rastreadores'&&request.method==='GET'){
+    try{const st=require('./strategia.cjs'),empresa=request.headers['x-empresa-id'];
+      if(!empresa||!await rpcUser(request,'acesso_modulo',{p_empresa:empresa,p_modulo:'locacao'}))throw Object.assign(new Error('Sem acesso aos rastreadores desta empresa.'),{status:403});
+      if(!st.configurado())return json(response,200,{ativo:false});
+      const q=new URL(request.url,'http://localhost').searchParams,veiculo=q.get('veiculo');
+      if(!veiculo)return json(response,200,{ativo:true,agora:new Date().toISOString(),veiculos:await st.veiculos()});
+      return json(response,200,{ativo:true,trajeto:await st.trajeto(veiculo,String(q.get('de')||''),String(q.get('ate')||''))});}
+    catch(error){return json(response,error.status||500,{error:error.status?error.message:'Não foi possível consultar os rastreadores.'});}
   }
   // Strategia (rastreador): consulta de teste, só leitura e só para o administrador da empresa.
   if(route==='/api/strategia-teste'&&request.method==='GET'){

@@ -10,7 +10,7 @@ try{if(localStorage.getItem('bgsys:menu-recolhido')==='1')document.documentEleme
  window.bgTema={atual:()=>root.dataset.tema,definir(v){if(!TEMAS.includes(v))return;aplicar(v);try{localStorage.setItem(chave(),v);localStorage.setItem('bgsys:tema',v);}catch{}
   try{for(const f of document.querySelectorAll('iframe'))f.contentDocument?.documentElement&&(f.contentDocument.documentElement.dataset.tema=v);}catch{}window.dispatchEvent(new CustomEvent('bg-tema',{detail:v}));}};
  window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('bgsys:tema'))aplicar(ler());});
- if(!document.querySelector('link[href*="/tema.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/tema.css?v=20261205';l.dataset.tema='1';
+ if(!document.querySelector('link[href*="/tema.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/tema.css?v=20261206-barra';l.dataset.tema='1';
   const fixar=()=>{if(l.parentNode!==document.head||document.head.lastElementChild!==l)document.head.append(l);};fixar();document.addEventListener('DOMContentLoaded',fixar,{once:true});}
 })();
 // Últimos erros da tela (vão junto quando o usuário usa "Informar erro" na barra superior).

@@ -135,6 +135,14 @@ html[data-tema="escuro"] .badge{filter:saturate(1.2) brightness(.95)}
 html.com-barra-topo .shell-main{display:flex!important;flex-direction:column}
 html.com-barra-topo #shell-content{flex:1;height:auto!important;min-height:0}
 html.com-barra-topo #shell-status{top:72px}
+/* Computador: a barra atravessa a tela toda e o menu lateral começa abaixo dela. */
+@media(min-width:851px){
+ html.com-barra-topo body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+ html.com-barra-topo .app-shell{flex:1;min-height:0!important;height:auto}
+ html.com-barra-topo .interface-v2 .sidebar{position:relative!important;top:auto;height:100%!important}
+ html.com-barra-topo .shell-main{height:100%}
+ html.com-barra-topo .bt{padding-left:19px}
+}
 @media(max-width:850px){
  /* No celular a barra ocupa o lugar da faixa antiga do topo (46px) e o botão de menu abre a gaveta. */
  html.com-barra-topo .mobile-menu-toggle{display:none!important}

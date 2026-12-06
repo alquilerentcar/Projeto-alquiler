@@ -1,4 +1,5 @@
 import {mileageSummary,weeklyReminder} from './frota-km-core.mjs';
+import {montarUsos,textoTroca} from './frota-linha-tempo.mjs?v=20261206';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const date=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Manaus'}):'Em andamento';
 const number=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});
@@ -21,15 +22,16 @@ export async function openVehicleHistory(db,company,car,state,legacy){
   if(!rows.length){const empty=el('p','Nenhuma leitura datada neste período.');empty.className='km-empty';records.append(empty);}
   const imported=state.levantamento?.find(r=>r.carro_id===car.id);if(imported?.km!=null&&!readings.some(r=>r.origem==='levantamento_confirmado'))event(events,number(imported.km)+' km · levantamento',imported.km_data?'Leitura confirmada em '+new Date(imported.km_data+'T12:00:00-04:00').toLocaleDateString('pt-BR',{timeZone:'America/Manaus'}):'Data da leitura pendente',imported.km_data?'Execute km-hoje.sql para integrar esta leitura ao histórico e às médias.':'Não entra nas médias sem uma data.');
   const history=section('Quem utilizou o veículo'),occupancy=el('div');occupancy.className='km-events';history.append(occupancy);
-  const periods=state.periodos.filter(p=>p.carro_id===car.id).map(p=>({start:p.inicio,end:p.fim,name:p.tipo==='locacao'?name(p.cliente_id):p.tipo,reason:p.observacoes}));
-  for(const r of legacy.filter(r=>r.carro_id===car.id))periods.push({start:r.data_inicio,end:r.data_fim,name:name(r.cliente_id),reason:r.status});
-  for(const p of periods.filter(p=>Date.parse(p.start)<=end&&(!p.end||Date.parse(p.end)>=start)).sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)))event(occupancy,p.name,date(p.start)+' → '+date(p.end),p.reason);
+  // Uma lista só, por data: quanto tempo cada pessoa ficou NESTE carro (locação cortada nas trocas).
+  const usos=montarUsos({carro:car.id,periodos:state.periodos,locacoes:legacy,trocas:substitutions,encerradas:closures,nome:id=>name(id)});
+  const termo=(box,s,rot)=>{const a=el('a',rot);a.className='btn btn-quiet';a.href='/locacao/substituicao?termo='+encodeURIComponent(s.id);box.append(a);};
+  for(const u of usos.filter(u=>(u.inicio??u.fim??0)<=end&&(u.fim==null||u.fim>=start))){
+   const fim=u.fim!=null?date(u.fim):u.semSaida?'sem registro de saída':'Em andamento'+(u.previsao?' (previsão '+new Date(u.previsao).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'})+')':'');
+   const box=el('article');box.className='km-event';box.append(el('strong',u.nome),el('p',(u.inicio!=null?date(u.inicio):'Início não informado')+' → '+fim));
+   for(const linha of [u.entrada?'Entrou neste carro por '+textoTroca(u.entrada):'',u.saida?'Saiu deste carro por '+textoTroca(u.saida):'',u.obs||''].filter(Boolean))box.append(el('small',linha));
+   if(u.entrada)termo(box,u.entrada,'Termo da entrada');if(u.saida)termo(box,u.saida,'Termo da saída');
+   occupancy.append(box);}
   if(imported)event(occupancy,imported.responsavel,'Ocupação informada · início '+(imported.inicio?date(imported.inicio):'a confirmar'),'A data do KM não altera a data de início da locação.');
-  for(const d of substitutions.filter(d=>Date.parse(d.data_troca)>=start&&Date.parse(d.data_troca)<=end)){
-   event(occupancy,d.snapshot.cliente.nome_completo,date(d.data_troca)+' · '+d.snapshot.anterior.placa+' → '+d.snapshot.posterior.placa,(d.valores.tipo_substituicao==='temporaria'?'Temporária · ':d.valores.tipo_substituicao==='permanente'?'Permanente · ':'')+d.valores.motivo_alteracao);
-   const a=el('a','Abrir termo e fotos');a.className='btn btn-quiet';a.href='/locacao/substituicao?termo='+encodeURIComponent(d.id);occupancy.lastElementChild.append(a);
-  }
-  for(const d of closures.filter(d=>d.origem==='levantamento'&&Date.parse(d.fim)>=start&&(!d.snapshot.inicio||Date.parse(d.snapshot.inicio)<=end)))event(occupancy,name(d.snapshot.cliente_id)==='Cliente não identificado'?d.snapshot.responsavel:name(d.snapshot.cliente_id),(d.snapshot.inicio?date(d.snapshot.inicio):'Início não informado')+' → '+date(d.fim),d.motivo+' · Situação após devolução: '+d.situacao_posterior);
   if(!occupancy.children.length)history.append(el('p','Nenhuma ocupação encontrada neste período.'));
 
  }

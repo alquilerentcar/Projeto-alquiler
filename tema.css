@@ -11,7 +11,7 @@ html[data-tema="claro"]{
  --ui-accent:#1d4ed8!important;--ui-border:#e2e8f2!important;--ui-muted:#5b6680!important;color-scheme:light}
 html[data-tema="misto"]{
  --t-fundo:#f4f7fc;--t-sup:#ffffff;--t-sup2:#f7f9fd;--t-texto:#0f1a33;--t-suave:#5b6680;--t-linha:#e2e8f2;
- --t-side:#081633;--t-side-texto:#e3ebff;--t-side-suave:#8fa3cf;--t-topo:#0b1f4d;--t-topo-texto:#ffffff;
+ --t-side:#081633;--t-side-texto:#e3ebff;--t-side-suave:#8fa3cf;--t-topo:#081633;--t-topo-texto:#ffffff;
  --company-sidebar:#081633!important;--company-on-sidebar:#e3ebff!important;--company-background:#f4f7fc!important;--company-on-background:#0f1a33!important;
  --company-surface:#ffffff!important;--company-on-surface:#0f1a33!important;--company-primary:#1d4ed8!important;--company-on-primary:#ffffff!important;
  --ui-accent:#1d4ed8!important;--ui-border:#e2e8f2!important;--ui-muted:#5b6680!important;color-scheme:light}
@@ -45,8 +45,14 @@ html[data-tema] .menu-children{border-left-color:color-mix(in srgb,var(--t-neon)
 /* Com a barra superior, marca, botão de recolher (o ☰ da barra aciona ele) e rodapé da sidebar saem. */
 html.com-barra-topo .sidebar-brand,html.com-barra-topo .sidebar-bottom{display:none!important}
 html.com-barra-topo .interface-v2 .sidebar{padding-top:14px!important}
+/* "Meu perfil" e "Empresas e módulos" já estão no menu do usuário, na barra superior. */
+html.com-barra-topo .professional-menu a.menu-link:is([href="perfil.html"],[href="modulos.html"]){display:none!important}
 
 /* ===== Conteúdo no tema escuro ===== */
+html[data-tema="escuro"] .cadastro-convite{background:var(--t-sup2)!important;border-color:var(--t-linha)!important;color:var(--t-texto)}
+html[data-tema="escuro"] .cadastro-convite.preenchido,html[data-tema="escuro"] .cadastro-convite-docs{background:rgba(245,158,11,.08)!important;border-color:rgba(245,158,11,.55)!important;color:var(--t-texto)}
+html[data-tema="escuro"] .cadastro-convite strong{color:var(--t-texto)!important}
+html[data-tema="escuro"] .cadastro-convite-info{color:var(--t-suave)!important}
 html[data-tema="escuro"],html[data-tema="escuro"] body{background:var(--t-fundo)!important;color:var(--t-texto)}
 html[data-tema="escuro"] :is(.panel,.metric,.card,.cartao,.document-card,.quick-grid a,.km-metric,.km-section,.km-event,.lista,.plano){background:var(--t-sup)!important;border-color:var(--t-linha)!important;color:var(--t-texto);box-shadow:0 0 0 1px rgba(34,211,238,.04),0 8px 24px rgba(0,0,0,.25)!important}
 html[data-tema="escuro"] :is(h1,h2,h3,h4,strong,.client-name,legend){color:var(--t-texto)}

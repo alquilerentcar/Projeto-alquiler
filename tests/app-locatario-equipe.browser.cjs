@@ -10,7 +10,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    montarAppLocatario({supabase,company:{id:'e1'},botaoHost:document.querySelector('#novo'),notify:(m)=>{document.querySelector('#aviso').textContent=m;}});window.pronto=true;</script>`});
    const arq=path.join(root,f);return fs.existsSync(arq)?r.fulfill({contentType:'text/javascript',body:fs.readFileSync(arq)}):r.fulfill({status:404,body:''});});
   await page.goto('https://qa.test/t');await page.waitForFunction(()=>window.pronto);
-  await page.getByRole('button',{name:'📱 App do locatário'}).click();const dlg=page.locator('dialog.app-loc-dialog');await dlg.getByText('ANA MARIA').waitFor();
+  await page.getByRole('button',{name:'App do locatário'}).click();const dlg=page.locator('dialog.app-loc-dialog');await dlg.getByText('ANA MARIA').waitFor();
   assert.match(await dlg.innerText(),/BRUNO SEM DATA[\s\S]*Falta no cadastro: data de nascimento/);
   const itemB=dlg.locator('.app-loc-item',{hasText:'BRUNO'});assert.equal(await itemB.getByRole('button').isDisabled(),true,'sem nascimento não libera');
   await dlg.getByLabel('Buscar locatário').fill('abc1');assert.equal(await dlg.locator('.app-loc-item').count(),1,'busca por placa');await dlg.getByLabel('Buscar locatário').fill('');

@@ -79,7 +79,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
      await rpc('oficina_foto_registrar',{p_empresa:company.id,p_movimento:x.movimento_id,p_tipo:tipo,p_path:caminho,p_justificativa:null});estado[tipo]=true;l.replaceWith(el('span',label+': enviada','ok'));pronto();}
     catch(e){alert('Não foi possível enviar a foto: '+e.message);}finally{l.classList.remove('is-loading');}};
    linha.append(l);
-   if(tipo==='antiga'){const sem=btn('Não há peça antiga');sem.onclick=async()=>{const j=prompt('Explique por que não há foto da peça antiga (ex.: item novo, fluido descartado):');if(!j)return;
+   if(tipo==='antiga'){const sem=btn('Não há peça antiga');sem.onclick=async()=>{const j=await (window.bgPerguntar||prompt)('Explique por que não há foto da peça antiga (ex.: item novo, fluido descartado):');if(!j)return;
     try{await rpc('oficina_foto_registrar',{p_empresa:company.id,p_movimento:x.movimento_id,p_tipo:'antiga',p_path:null,p_justificativa:j});estado.antiga=true;l.replaceWith(el('span','Peça antiga: '+j,'ok'));sem.remove();pronto();}catch(e){alert(e.message);}};linha.append(sem);}
   }
   pronto();return linha;
@@ -146,7 +146,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    if(emAberto&&!m.cobranca_debito_id){const bt=btn('Mudar tipo');bt.onclick=()=>mudarTipo(m);acoes.append(bt);}
    if(['aberta','aguardando_pecas'].includes(m.status)){const lan=el('a','Lançar peça','btn btn-quiet');lan.href='oficina.html?secao=saida&manutencao='+m.id;acoes.append(lan);
     const st=el('select');st.setAttribute('aria-label','Situação da manutenção '+m.numero);for(const [v,l] of [['','Mudar situação…'],['aberta','Aberta'],['aguardando_pecas','Aguardando peças'],['concluida','Concluir'],['cancelada','Cancelar']]){if(v===m.status)continue;const o=el('option',l);o.value=v;st.append(o);}
-    st.onchange=async()=>{const v=st.value;if(!v)return;if(['concluida','cancelada'].includes(v)&&!confirm((v==='concluida'?'Concluir':'Cancelar')+' a manutenção #'+m.numero+' do '+m.placa+'?')){st.value='';return;}
+    st.onchange=async()=>{const v=st.value;if(!v)return;if(['concluida','cancelada'].includes(v)&&!await (window.bgConfirmar||confirm)((v==='concluida'?'Concluir':'Cancelar')+' a manutenção #'+m.numero+' do '+m.placa+'?')){st.value='';return;}
      try{await rpc('oficina_manutencao_status',{p_empresa:company.id,p_id:m.id,p_status:v,p_observacao:null});await recarregar('Manutenção #'+m.numero+': '+STATUS[v]+'.');}catch(e){alert(e.message);st.value='';}};acoes.append(st);}
    r.append(acoes);tb.append(r);linhas.push({r,m,txt:norm(['#'+m.numero,m.numero,m.placa,m.veiculo,m.responsavel_nome,m.cliente_externo,m.motivo,NATUREZA[m.tipo],STATUS[m.status]].join(' '))});}
   tb.append(vazio);filtrar();
@@ -345,11 +345,11 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    const a=[],hist=btn('Histórico');hist.onclick=()=>historico(p);a.push(hist);const ed=btn('Editar');ed.onclick=()=>editarItem(p);a.push(ed);
     if(!p.codigo_barras){const gc=btn('Gerar código de barras');gc.onclick=async()=>{try{const np=await rpc('oficina_produto_gerar_codigo',{p_empresa:company.id,p_produto:p.id});await recarregar('Código '+np.codigo_barras+' gerado para '+p.descricao+'.');imprimirEtiquetas([{descricao:np.descricao,codigo:np.codigo_barras,local:np.localizacao,copias:Math.max(1,Math.ceil(Number(np.saldo))||1)}]);}catch(e){alert(e.message);}};a.push(gc);}
     else{const et=btn('Imprimir etiqueta');et.onclick=()=>imprimirEtiquetas([{descricao:p.descricao,codigo:p.codigo_barras,local:p.localizacao,copias:1}]);a.push(et);}
-    if(admin){const aj=btn('Ajustar contagem');aj.onclick=async()=>{const c=prompt('Quantidade contada de '+p.descricao+' (estoque atual: '+fmtQtd(p.saldo)+'):');if(c==null)return;const n=lerQuantidade(c);if(Number.isNaN(n))return alert('Quantidade inválida.');const mot=prompt('Motivo do ajuste:','Contagem de inventário');if(!mot)return;
+    if(admin){const aj=btn('Ajustar contagem');aj.onclick=async()=>{const c=await (window.bgPerguntar||prompt)('Quantidade contada de '+p.descricao+' (estoque atual: '+fmtQtd(p.saldo)+'):','',{titulo:'Ajustar contagem',tipo:'numero'});if(c==null)return;const n=lerQuantidade(c);if(Number.isNaN(n))return alert('Quantidade inválida.');const mot=await (window.bgPerguntar||prompt)('Motivo do ajuste:','Contagem de inventário');if(!mot)return;
      try{await rpc('oficina_ajuste',{p_empresa:company.id,p_operacao:crypto.randomUUID(),p_produto:p.id,p_contado:n,p_motivo:mot});await recarregar('Estoque de '+p.descricao+' ajustado para '+fmtQtd(n)+'.');}catch(e){alert(e.message);}};a.push(aj);}
    return a;};
   const desenhar=()=>grade.definir(painel.produtos.filter(passa));
-  busca.oninput=desenhar;filtro.onchange=desenhar;nova.onclick=()=>{const cod=prompt('Código de barras ou código interno da peça nova:');if(cod)sec.prepend(novaPeca(normalizarCodigo(cod),async p=>{await recarregar('Peça '+p.descricao+' cadastrada.');}));};
+  busca.oninput=desenhar;filtro.onchange=desenhar;nova.onclick=async ()=>{const cod=await (window.bgPerguntar||prompt)('Código de barras ou código interno da peça nova:');if(cod)sec.prepend(novaPeca(normalizarCodigo(cod),async p=>{await recarregar('Peça '+p.descricao+' cadastrada.');}));};
   desenhar();body.append(sec);
   resumoEstoque();
  }
@@ -387,8 +387,8 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   nova.onsubmit=async e=>{e.preventDefault();add.disabled=true;if(await salvar(null,nome.value,true)){nome.value='';}add.disabled=false;nome.focus();};
   function desenharLista(){const t=el('table'),hd=el('thead'),hr=el('tr'),tb=el('tbody');for(const h of ['Categoria','Itens','Situação',''])hr.append(el('th',h));hd.append(hr);t.append(hd,tb);
    for(const c of CATS){const tr=el('tr'),acoes=el('td'),ren=btn('Renomear'),tog=btn(c.ativo?'Desativar':'Reativar');
-    ren.onclick=async()=>{const n=prompt('Novo nome da categoria:',c.nome);if(n&&n.trim()&&n.trim()!==c.nome)await salvar(c.id,n,c.ativo);};
-    tog.onclick=async()=>{if(c.ativo&&c.itens&&!confirm(`${c.itens} item(ns) usam "${c.nome}". Eles continuam com essa categoria, mas ela não aparece para itens novos. Desativar?`))return;await salvar(c.id,c.nome,!c.ativo);};
+    ren.onclick=async()=>{const n=await (window.bgPerguntar||prompt)('Novo nome da categoria:',c.nome);if(n&&n.trim()&&n.trim()!==c.nome)await salvar(c.id,n,c.ativo);};
+    tog.onclick=async()=>{if(c.ativo&&c.itens&&!await (window.bgConfirmar||confirm)(`${c.itens} item(ns) usam "${c.nome}". Eles continuam com essa categoria, mas ela não aparece para itens novos. Desativar?`))return;await salvar(c.id,c.nome,!c.ativo);};
     if(c.id)acoes.append(ren,tog);tr.append(el('td',c.nome),el('td',String(c.itens||0)),el('td',c.ativo?'Ativa':'Desativada'),acoes);if(!c.ativo)tr.style.opacity='.6';tb.append(tr);}
    lista.replaceChildren(t);}
   desenharLista();dialog.append(head,box,foot);dialog.showModal();nome.focus();
@@ -446,7 +446,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
     if(!v.aberta){const ab=btn('Abrir manutenção','btn btn-primary');ab.onclick=()=>formulario({placa:v.placa});a.push(ab);}
     if(v.visitas){const h=el('a','Histórico','btn btn-quiet');h.href='oficina.html?secao=manutencoes&busca='+encodeURIComponent(v.placa);a.push(h);}
     const cr=btn(v.crlv_path?'Ver CRLV':'Anexar CRLV');cr.onclick=()=>v.crlv_path?verCrlv(v):anexarCrlv(v);a.push(cr);
-    const arq=btn('Arquivar');arq.onclick=async()=>{if(!confirm(`Arquivar ${v.placa}? Ele sai da lista; o histórico continua guardado.`))return;try{await rpc('oficina_veiculo_cliente_arquivar',{p_empresa:company.id,p_id:v.id});await recarregar(v.placa+' arquivado.');}catch(e){erro.textContent=e.message;}};a.push(arq);
+    const arq=btn('Arquivar');arq.onclick=async()=>{if(!await (window.bgConfirmar||confirm)(`Arquivar ${v.placa}? Ele sai da lista; o histórico continua guardado.`))return;try{await rpc('oficina_veiculo_cliente_arquivar',{p_empresa:company.id,p_id:v.id});await recarregar(v.placa+' arquivado.');}catch(e){erro.textContent=e.message;}};a.push(arq);
     return a;}});
   sec.append(grade.el);
   const norm=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
@@ -511,7 +511,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   fsec.append(el('h2','Funcionários do estoque'),el('p','No balcão do estoque, cada entrada e saída é registrada no nome do funcionário que digitar o CPF.','section-note'),flista);if(admin){ff.append(fadd);fsec.append(ff,ferr);}body.append(fsec);
   const carregarOps=()=>rpc('oficina_operadores_lista',{p_empresa:company.id}).then(l=>{flista.replaceChildren();if(!l.length)flista.append(el('p','Nenhum funcionário cadastrado.','section-note'));
    for(const o of l){const li=el('div',null,'ofi-linha');li.append(el('span',`${o.nome} · CPF final ${o.cpf_final}${o.ativo?'':' · inativo'}`));
-    if(admin){const t=btn(o.ativo?'Desativar':'Reativar');t.onclick=async()=>{const cpf=prompt('Para confirmar, digite o CPF completo de '+o.nome+':');if(!cpf)return;try{await rpc('oficina_operador_salvar',{p_empresa:company.id,p_id:o.id,p_nome:o.nome,p_cpf:cpf,p_ativo:!o.ativo});carregarOps();}catch(e){alert(e.message);}};li.append(t);}flista.append(li);}}).catch(e=>flista.append(el('p',e.message,'ofi-erro')));
+    if(admin){const t=btn(o.ativo?'Desativar':'Reativar');t.onclick=async()=>{const cpf=await (window.bgPerguntar||prompt)('Para confirmar, digite o CPF completo de '+o.nome+':','',{titulo:'Confirmar operador',tipo:'cpf'});if(!cpf)return;try{await rpc('oficina_operador_salvar',{p_empresa:company.id,p_id:o.id,p_nome:o.nome,p_cpf:cpf,p_ativo:!o.ativo});carregarOps();}catch(e){alert(e.message);}};li.append(t);}flista.append(li);}}).catch(e=>flista.append(el('p',e.message,'ofi-erro')));
   carregarOps();fadd.onclick=async()=>{ferr.textContent='';try{await rpc('oficina_operador_salvar',{p_empresa:company.id,p_id:null,p_nome:fn.value,p_cpf:fc.value,p_ativo:true});fn.value=fc.value='';status.textContent='Funcionário cadastrado.';carregarOps();}catch(e){ferr.textContent=e.message;}};
   if(admin){const an=el('section',null,'panel'),lista=el('div');an.append(el('h2','Analistas (aprovam orçamento)'),el('p','Marque quem pode aprovar ou reprovar orçamentos. O administrador também aprova.','section-note'),lista);body.append(an);
    rpc('oficina_aprovadores_lista',{p_empresa:company.id}).then(us=>{for(const u of us){const l=el('label'),c=input('checkbox');c.checked=u.analista||u.administrador;c.disabled=u.administrador;c.setAttribute('aria-label','Analista · '+u.nome);
@@ -563,7 +563,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
     el('td',fmtQtd(i.quantidade)+' '+(i.unidade||i.unidade_estoque||'')),el('td',brl(i.custo_unitario??i.valor_unitario)),el('td',brl(valorItem(i))));tb.append(tr);});
    const tw=el('div',null,'table-scroll');tw.append(t);box.append(tw);const acoes=el('div',null,'ofi-linha');
    if(n.tem_xml){const bx=btn('Baixar XML');bx.onclick=async()=>{try{const x=await rpc('oficina_nota_xml',{p_empresa:company.id,p_nota:n.id});const a=el('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/xml'}));a.download=`NFe-${n.chave||n.numero}.xml`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}catch(e){alert(e.message);}};acoes.append(bx);}
-   if(n.chave){const bc=btn('Copiar chave');bc.onclick=async()=>{try{await navigator.clipboard.writeText(n.chave);bc.textContent='Chave copiada';}catch{prompt('Chave de acesso',n.chave);}};acoes.append(bc);}
+   if(n.chave){const bc=btn('Copiar chave');bc.onclick=async()=>{try{await navigator.clipboard.writeText(n.chave);bc.textContent='Chave copiada';}catch{await (window.bgPerguntar||prompt)('Chave de acesso',n.chave);}};acoes.append(bc);}
    const fechar=btn('Fechar');fechar.onclick=()=>detalhe.replaceChildren();acoes.append(fechar);box.append(acoes);detalhe.append(box);box.scrollIntoView?.({behavior:'smooth',block:'start'});}
   const desenharNotas=()=>{const v=visiveis(),t=el('table'),th=el('thead'),hr=el('tr'),tb=el('tbody');for(const h of ['Emissão','Nota','Fornecedor','Itens','Valor da nota','Origem','Lançada em',''])hr.append(el('th',h));th.append(hr);t.append(th,tb);
    for(const n of v){const tr=el('tr'),a=el('td',null,'table-actions'),b=btn('Ver itens');b.onclick=()=>abrir(n);a.append(b);
@@ -702,7 +702,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
     bx.onclick=()=>{const tr=el('tr'),td=el('td');td.colSpan=8;const f=el('div',null,'ofi-linha'),mot=input();mot.placeholder='Ex.: peça não foi usada, lançada errada';
      campo(f,'Por que '+l.descricao+' sai do orçamento',mot);const ok=btn('Tirar e devolver ao estoque','btn btn-danger'),cancelar=btn('Cancelar'),er=el('p',null,'ofi-erro');f.append(ok,cancelar);td.append(f,el('p','A peça volta para o estoque e sai do orçamento e das fotos pendentes. Fica registrado nos Movimentos.','section-note'),er);tr.append(td);r.after(tr);mot.focus();
      ok.onclick=async()=>{er.textContent='';if(mot.value.trim().length<3){er.textContent='Explique por que a peça sai do orçamento.';return;}ok.disabled=true;try{await rpc('oficina_peca_remover',{p_empresa:company.id,p_movimento:l.id,p_motivo:mot.value});await carregar();await orcamento(m);}catch(e){er.textContent=e.message;}finally{ok.disabled=false;}};cancelar.onclick=()=>tr.remove();};}
-   if(editavel&&l.tipo==='servico'){const x=btn('Tirar');x.onclick=async()=>{if(!confirm('Tirar o serviço '+l.descricao+' do orçamento?'))return;try{await rpc('oficina_servico_remover',{p_empresa:company.id,p_id:l.id});await carregar();await orcamento(m);}catch(e){erro.textContent=e.message;}};a.append(x);}r.append(a);tb.append(r);});
+   if(editavel&&l.tipo==='servico'){const x=btn('Tirar');x.onclick=async()=>{if(!await (window.bgConfirmar||confirm)('Tirar o serviço '+l.descricao+' do orçamento?'))return;try{await rpc('oficina_servico_remover',{p_empresa:company.id,p_id:l.id});await carregar();await orcamento(m);}catch(e){erro.textContent=e.message;}};a.append(x);}r.append(a);tb.append(r);});
   if(!o.linhas.length){const r=el('tr'),d=el('td','Nenhuma peça ou serviço lançado.');d.colSpan=8;r.append(d);tb.append(r);}
   const w=el('div',null,'table-scroll');w.append(t);box.append(w);
   const tot=el('div',null,'ofi-totais');for(const [k,v] of vista.totais){tot.append(el('span',k),el('strong',v));}box.append(tot,el('p',vista.regra+(vista.cobrado?' '+vista.cobrado:''),'section-note'));
@@ -736,10 +736,10 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   const acao=async(nome,args,msg)=>{erro.textContent='';try{await rpc(nome,{p_empresa:company.id,p_manutencao:m.id,...args});await carregar();await orcamento(m);status.textContent=msg;}catch(e){erro.textContent=e.message;}};
   if(editavel){const env=btn('Enviar para aprovação');env.onclick=()=>acao('oficina_orcamento_enviar',{},'Orçamento #'+mm.numero+' enviado para aprovação do analista.');acoes.append(env);}
   if(st==='aguardando_aprovacao'&&painel.analista){const ap=btn('Aprovar orçamento','btn btn-primary'),rp=btn('Reprovar');
-   ap.onclick=()=>{if(confirm('Aprovar o orçamento #'+mm.numero+' de '+brl(o.totais.geral)+'?'))acao('oficina_orcamento_decidir',{p_aprovar:true,p_observacao:null},'Orçamento #'+mm.numero+' aprovado.');};
-   rp.onclick=()=>{const mot=prompt('Por que o orçamento foi reprovado?');if(mot)acao('oficina_orcamento_decidir',{p_aprovar:false,p_observacao:mot},'Orçamento #'+mm.numero+' reprovado.');};acoes.append(ap,rp);}
+   ap.onclick=async ()=>{if(await (window.bgConfirmar||confirm)('Aprovar o orçamento #'+mm.numero+' de '+brl(o.totais.geral)+'?'))acao('oficina_orcamento_decidir',{p_aprovar:true,p_observacao:null},'Orçamento #'+mm.numero+' aprovado.');};
+   rp.onclick=async ()=>{const mot=await (window.bgPerguntar||prompt)('Por que o orçamento foi reprovado?');if(mot)acao('oficina_orcamento_decidir',{p_aprovar:false,p_observacao:mot},'Orçamento #'+mm.numero+' reprovado.');};acoes.append(ap,rp);}
   else if(st==='aguardando_aprovacao')acoes.append(el('span','Aguardando o analista aprovar.','section-note'));
-  if(['aguardando_aprovacao','aprovado'].includes(st)&&painel.analista&&!mm.cobranca_debito_id){const re=btn('Reabrir orçamento');re.onclick=()=>{const mot=prompt('Por que reabrir o orçamento?');if(mot)acao('oficina_orcamento_reabrir',{p_motivo:mot},'Orçamento #'+mm.numero+' reaberto.');};acoes.append(re);}
+  if(['aguardando_aprovacao','aprovado'].includes(st)&&painel.analista&&!mm.cobranca_debito_id){const re=btn('Reabrir orçamento');re.onclick=async ()=>{const mot=await (window.bgPerguntar||prompt)('Por que reabrir o orçamento?');if(mot)acao('oficina_orcamento_reabrir',{p_motivo:mot},'Orçamento #'+mm.numero+' reaberto.');};acoes.append(re);}
   // Cobrança: parte do locatário parcelada na diária, depois da aprovação.
   if(st==='aprovado'&&o.responsavel&&!mm.cobranca_debito_id&&Number(o.totais.locatario)>0){
    const c=el('div',null,'ofi-linha'),par=campo(c,'Parcelas diárias',input('number')),pri=campo(c,'Primeira parcela',input('date')),prev=el('span',null,'section-note'),cob=btn('Lançar na locação do locatário','btn btn-primary');
@@ -761,8 +761,8 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    const calc=()=>{const p=plano();cob.disabled=Boolean(p.erro);prev.className=p.erro?'ofi-erro':'section-note';
     prev.textContent=p.erro||(p.valor?`${p.n} × ${brl(p.valor)} = ${brl(p.total)}${p.juros>0?` (${brl(totalLoc)} da manutenção + ${brl(p.juros)} de juros)`:''} por dia, junto com a diária e o caução.`:`${p.n} × ${brl(totalLoc/p.n)} por dia, junto com a diária e o caução.`);};
    par.oninput=calc;vp.oninput=calc;calc();c.append(prev,cob,fila);
-   cob.onclick=async()=>{if(cob.disabled)return;const p=plano();if(p.erro){prev.textContent=p.erro;return;}const n=p.n;if(filaIni&&pri.value<filaIni&&!confirm(`A data escolhida fica antes do fim das parcelas que o locatário já tem (fila começa em ${filaIni.split('-').reverse().join('/')}). Vão cair duas parcelas no mesmo dia. Continuar mesmo assim?`))return;
-    if(!confirm(`Lançar ${brl(p.total)} para ${o.responsavel.nome} em ${n} parcela(s) diária(s)${p.valor?' de '+brl(p.valor):''}${p.juros>0?` (inclui ${brl(p.juros)} de juros)`:''} a partir de ${pri.value.split('-').reverse().join('/')}? Depois disso a manutenção não aceita novas peças nem serviços.`))return;
+   cob.onclick=async()=>{if(cob.disabled)return;const p=plano();if(p.erro){prev.textContent=p.erro;return;}const n=p.n;if(filaIni&&pri.value<filaIni&&!await (window.bgConfirmar||confirm)(`A data escolhida fica antes do fim das parcelas que o locatário já tem (fila começa em ${filaIni.split('-').reverse().join('/')}). Vão cair duas parcelas no mesmo dia. Continuar mesmo assim?`))return;
+    if(!await (window.bgConfirmar||confirm)(`Lançar ${brl(p.total)} para ${o.responsavel.nome} em ${n} parcela(s) diária(s)${p.valor?' de '+brl(p.valor):''}${p.juros>0?` (inclui ${brl(p.juros)} de juros)`:''} a partir de ${pri.value.split('-').reverse().join('/')}? Depois disso a manutenção não aceita novas peças nem serviços.`))return;
     cob.disabled=true;try{const vinculo=await escolherVinculoCobranca(rpc,company.id,m.id);if(!vinculo)return;await acao('oficina_cobrar_vinculada',{p_parcelas:n,p_primeiro:pri.value,...vinculo,...(p.valor?{p_valor_parcela:p.valor}:{})},`${brl(p.total)} lançados na locação de ${o.responsavel.nome} em ${n} parcela(s) diária(s)${p.juros>0?`, com ${brl(p.juros)} de juros`:''}.`);}catch(e){erro.textContent=e.message;}finally{cob.disabled=false;}};
    box.append(el('h3','Cobrança do locatário'),c);}
   dialog.append(acoes);

@@ -234,7 +234,7 @@ async function downloadCertificate() {
 async function deleteCertificate() {
   const row = state.editing;
   if (!row) return;
-  if (!window.confirm(`Excluir o certificado de ${row.titular}? Esta ação não poderá ser desfeita.`)) return;
+  if (!await (window.bgConfirmar||confirm)(`Excluir o certificado de ${row.titular}? Esta ação não poderá ser desfeita.`)) return;
   const button = $("#delete-certificate");
   button.disabled = true;
   try {

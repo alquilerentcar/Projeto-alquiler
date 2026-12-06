@@ -6,7 +6,7 @@ export function editFleetOccupant(db,company,origin,occupation,clients,car,onSav
  form.elements.diaria.value=occupation.diaria??occupation.valor_diaria??car.valor_diaria??'';form.elements.busca.oninput=options;form.elements.acao.onchange=fields;options();fields();
  dialog.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close();};dialog.oncancel=e=>{if(busy)e.preventDefault();};dialog.onclose=()=>dialog.remove();
  form.onsubmit=async event=>{event.preventDefault();if(busy)return;const selected=clients.find(c=>c.id===form.elements.cliente.value);if(!selected)return;
- if(!confirm('Confirmar '+(form.elements.acao.value==='trocar'?'troca de locatário':'correção do vínculo')+' para '+selected.nome+'?'))return;busy=true;button.disabled=true;
+ if(!await (window.bgConfirmar||confirm)('Confirmar '+(form.elements.acao.value==='trocar'?'troca de locatário':'correção do vínculo')+' para '+selected.nome+'?'))return;busy=true;button.disabled=true;
  try{const {error}=await db.rpc('frota_alterar_locatario',{p_empresa:company.id,p_id:id,p_origem:origin,p_ocupacao:occupation.id,p_cliente:selected.id,p_acao:form.elements.acao.value,p_motivo:form.elements.motivo.value.trim(),p_data:form.elements.acao.value==='trocar'?new Date(form.elements.data.value).toISOString():null,p_diaria:form.elements.acao.value==='trocar'?Number(form.elements.diaria.value):null,p_mesma_pessoa:form.elements.mesma.checked});if(error)throw error;dialog.close();await onSaved();}catch(e){dialog.querySelector('[data-error]').textContent=/schema cache|Could not find|does not exist/i.test(e.message||'')?'Aplique frota_locatario.sql no Supabase para ativar esta alteração.':e.message;}finally{busy=false;button.disabled=false;}
  };dialog.showModal();
 }

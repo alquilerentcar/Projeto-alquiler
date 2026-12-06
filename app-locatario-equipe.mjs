@@ -15,7 +15,7 @@ export function situacaoApp(x){
  return x.vinculado?'Bloqueado':'Não liberado';}
 export function montarAppLocatario({supabase,company,botaoHost,notify}){
  if(!document.getElementById('app-loc-css')){const s=el('style');s.id='app-loc-css';s.textContent=CSS;document.head.append(s);}
- const abrir=el('button','📱 App do locatário','btn btn-quiet');abrir.type='button';abrir.id='app-locatario-button';botaoHost.after(abrir);
+ const abrir=el('button',null,'btn btn-quiet');abrir.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"/></svg>App do locatário';abrir.type='button';abrir.id='app-locatario-button';botaoHost.after(abrir);
  const dlg=el('dialog',null,'client-dialog app-loc-dialog');document.body.append(dlg);
  let itens=[];
  async function carregar(){const {data:l,error}=await supabase.rpc('app_locatarios_lista',{p_empresa:company.id});if(error)throw error;itens=l||[];}
@@ -27,7 +27,7 @@ export function montarAppLocatario({supabase,company,botaoHost,notify}){
    info.append(el('strong',x.nome||'Sem nome'),el('span',[x.placas||(x.com_carro===false?'sem carro agora':''),situacaoApp(x)].filter(Boolean).join(' · '),'app-loc-info'));
    if(!x.liberado&&x.faltando?.length)info.append(el('span','Falta no cadastro: '+x.faltando.join(', '),'app-loc-falta'));
    const b=el('button',x.liberado?'Bloquear':'Liberar no app',x.liberado?'btn btn-quiet':'btn btn-primary');b.type='button';b.disabled=!x.liberado&&Boolean(x.faltando?.length);
-   b.onclick=async()=>{if(x.liberado&&!confirm(`Bloquear o app para ${x.nome}? Ele não consegue mais entrar até ser liberado de novo.`))return;
+   b.onclick=async()=>{if(x.liberado&&!await (window.bgConfirmar||confirm)(`Bloquear o app para ${x.nome}? Ele não consegue mais entrar até ser liberado de novo.`))return;
     b.disabled=true;const {error}=await supabase.rpc('app_locatario_liberar',{p_empresa:company.id,p_cliente:x.cliente_id,p_liberado:!x.liberado});
     if(error){notify(error.message,true);b.disabled=false;return;}
     notify(x.liberado?'App bloqueado.':'Liberado. No primeiro acesso, ele usa CPF + data de nascimento e recebe um código no e-mail.');await carregar();desenhar(lista,busca);};

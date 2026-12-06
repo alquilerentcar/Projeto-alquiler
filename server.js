@@ -32,6 +32,7 @@ files['/frota-km.js']=['frota-km.js','text/javascript; charset=utf-8'];
 files['/frota-km-core.mjs']=['frota-km-core.mjs','text/javascript; charset=utf-8'];
 files['/frota-km.css']=['frota-km.css','text/css; charset=utf-8'];
 files['/frota-km-conferencia.mjs']=['frota-km-conferencia.mjs','text/javascript; charset=utf-8'];
+files['/frota-rastreador.mjs']=['frota-rastreador.mjs','text/javascript; charset=utf-8'];
 files['/nacionalidade.mjs']=['nacionalidade.mjs','text/javascript; charset=utf-8'];
 files['/barra-topo.mjs']=['barra-topo.mjs','text/javascript; charset=utf-8'];
 files['/tema.css']=['tema.css','text/css; charset=utf-8'];

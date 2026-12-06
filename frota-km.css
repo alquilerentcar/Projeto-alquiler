@@ -15,3 +15,6 @@
 .km-conf-tabela tr.ok td{background:#e7f6ee}.km-conf-tabela tr.erro td{background:#fdecec}
 .km-conf-aviso{font-size:12px;color:#b45309;max-width:220px}.km-conf-tabela tr.erro .km-conf-aviso{color:#c0262d;font-weight:600}.km-conf-tabela tr.ok .km-conf-aviso{color:#0e7a45;font-weight:600}
 .km-conf-rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;color:#5b6680}
+
+.km-event small{display:block;margin-top:4px}.km-event .btn{margin:8px 8px 0 0}
+html[data-tema="escuro"] .km-event{background:var(--t-sup2)!important;border-color:var(--t-linha)!important;color:var(--t-texto)}

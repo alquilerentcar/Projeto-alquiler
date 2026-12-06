@@ -4,7 +4,7 @@ import {editFleetOccupant} from './frota-locatario-editor.mjs';
 import {closeOccupation} from './encerrar-ocupacao.mjs?v=20261103';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {requireAuth,bindLogout} from './auth-guard.js';
-import {openVehicleHistory} from './frota-km.js?v=20261019-tipos';
+import {openVehicleHistory} from './frota-km.js?v=20261206-linha';
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {openKmConference} from './frota-km-conferencia.mjs?v=20261204';
 import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';

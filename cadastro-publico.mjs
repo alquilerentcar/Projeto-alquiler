@@ -18,7 +18,7 @@ const DOCS=[['cnh','CNH'],['rg','RG'],['comprovante','comprovante de residência
 let convite=null;const enviados={};
 
 function mostrarAviso(icone,titulo,texto){form.hidden=true;$('#cp-sub').textContent='';aviso.hidden=false;aviso.className='cp-cartao cp-ok';aviso.replaceChildren();
- const i=document.createElement('div');i.className='cp-icone';i.textContent=icone;const h=document.createElement('h2');h.textContent=titulo;const p=document.createElement('p');p.textContent=texto;aviso.append(i,h,p);}
+ const i=document.createElement('div');i.className='cp-icone';const ICONES={'✅':'M20 6 9 17l-5-5','⚠️':'M12 3 2 20h20L12 3zM12 10v4M12 17h.01','🔗':'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1','⏰':'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z','⏳':'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9'};const d=ICONES[icone];if(d){i.innerHTML='<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}else i.textContent=icone;const h=document.createElement('h2');h.textContent=titulo;const p=document.createElement('p');p.textContent=texto;aviso.append(i,h,p);}
 
 async function abrir(){
  if(codigoFixo&&!token){

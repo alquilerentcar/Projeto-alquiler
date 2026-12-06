@@ -213,7 +213,7 @@ export async function mountPdv({db,company,host}){
       await rpc('oficina_foto_registrar',{p_empresa:company.id,p_movimento:x.movimento_id,p_tipo:tipo,p_path:caminho,p_justificativa:null});l.replaceWith(el('span','✓ '+label,'pdv-ok'));bipe(true);}
      catch(err){avisar('Foto não enviada: '+err.message,false);}};
     linha.append(l);}
-   const sem=btn('Não há peça antiga','pdv-btn pdv-leve');sem.onclick=async()=>{const j=prompt('Por que não há peça antiga? (ex.: item novo, fluido descartado)');if(!j)return;
+   const sem=btn('Não há peça antiga','pdv-btn pdv-leve');sem.onclick=async()=>{const j=await (window.bgPerguntar||prompt)('Por que não há peça antiga? (ex.: item novo, fluido descartado)');if(!j)return;
     try{await rpc('oficina_foto_registrar',{p_empresa:company.id,p_movimento:x.movimento_id,p_tipo:'antiga',p_path:null,p_justificativa:j});sem.replaceWith(el('span','✓ Sem peça antiga','pdv-ok'));}catch(err){avisar(err.message,false);}};
    linha.append(sem);box.append(linha);}
   const depois=btn('Concluir (o que faltar fica em Fotos pendentes)','pdv-finalizar');depois.onclick=fechar;box.append(depois);overlay.append(box);

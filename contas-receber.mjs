@@ -15,7 +15,7 @@ export async function mountContasReceber({db,company,host,admin}){
  const panel=el('section',null,'panel'),top=el('div',null,'panel-top'),heading=el('div');heading.append(el('h2','Em aberto por locatário'),el('p','Diárias geradas até hoje e parcelas de caução e extras de qualquer vencimento. Clique no nome para ver o histórico.'));
  const refresh=el('button','Atualizar','btn btn-quiet');refresh.type='button';const topActions=el('div',null,'table-actions');if(admin){const lev=el('a','Levantamento dos locatários','btn btn-quiet');lev.href='financeiro.html?secao=levantamento';topActions.append(lev);}topActions.append(refresh);top.append(heading,topActions);
  const filters=el('div',null,'document-filters'),search=el('input'),filter=el('select');search.type='search';search.placeholder='Buscar locatário ou placa';search.setAttribute('aria-label','Buscar locatário ou placa');
- for(const [v,l] of [['','Todos'],['Vencido','Com valor vencido'],['A vencer','Só a vencer']]){const o=el('option',l);o.value=v;filter.append(o);}filter.setAttribute('aria-label','Situação');filters.append(search,filter);
+ for(const [v,l] of [['','Todos'],['Vencido','Com valor vencido'],['Caução','Com caução vencida'],['A vencer','Só a vencer']]){const o=el('option',l);o.value=v;filter.append(o);}filter.setAttribute('aria-label','Situação');filters.append(search,filter);
  const status=el('p',null,'flow-note'),scroll=el('div',null,'table-scroll'),table=el('table'),head=el('thead'),hr=el('tr'),body=el('tbody');
  for(const h of ['Locatário','Diárias vencidas','Caução vencida','Extras vencidos','Total vencido','A vencer','Próximo vencimento',''])hr.append(el('th',h));head.append(hr);table.append(head,body);scroll.append(table);
  panel.append(top,filters,status,scroll);
@@ -25,7 +25,7 @@ export async function mountContasReceber({db,company,host,admin}){
 
  function draw(){
   const q=search.value.toLocaleLowerCase('pt-BR').trim();body.replaceChildren();let shown=0;
-  for(const g of groups){if(filter.value&&g.situacao!==filter.value)continue;if(q&&!(g.nome+' '+g.placas.join(' ')).toLocaleLowerCase('pt-BR').includes(q))continue;shown++;
+  for(const g of groups){if(filter.value==='Caução'?!(g.vencido.caucao>0):filter.value&&g.situacao!==filter.value)continue;if(q&&!(g.nome+' '+g.placas.join(' ')).toLocaleLowerCase('pt-BR').includes(q))continue;shown++;
    const tr=el('tr'),name=el('td'),button=el('button',g.nome,'btn btn-quiet entradas-nome');button.type='button';button.onclick=()=>openHistory(g);name.append(button);if(g.placas.length)name.append(el('small',' '+g.placas.join(' · ')));tr.append(name);
    for(const v of [money(g.vencido.diarias),money(g.vencido.caucao),money(g.vencido.extras),money(g.vencidoTotal),money(g.aVencer),brDate(g.proximo)])tr.append(el('td',v));
    const act=el('td',null,'table-actions'),pay=el('button','Receber','btn btn-primary');pay.type='button';pay.onclick=()=>openPayment(g);act.append(pay);
@@ -35,7 +35,7 @@ export async function mountContasReceber({db,company,host,admin}){
   if(!shown){const tr=el('tr'),td=el('td',groups.length?'Nenhum locatário corresponde à busca.':'Nenhum valor em aberto.');td.colSpan=8;tr.append(td);body.append(tr);}
   status.textContent=shown+' de '+groups.length+' locatário(s) com valores em aberto';
  }
- function drawMetrics(){const t=totaisContas(groups);metrics.replaceChildren();for(const [l,v] of [['Vencido até hoje',money(t.vencido)],['Caução vencida',money(t.caucao)],['A vencer',money(t.aVencer)],['Locatários',String(groups.length)]]){const m=el('div',null,'metric');m.append(el('span',l),el('strong',v));metrics.append(m);}}
+ function drawMetrics(){const t=totaisContas(groups);metrics.replaceChildren();for(const [l,v,f] of [['Vencido até hoje',money(t.vencido),'Vencido'],['Caução vencida',money(t.caucao),'Caução'],['A vencer',money(t.aVencer),'A vencer'],['Locatários',String(groups.length),'']]){const m=el('button',null,'metric metric-filtro');m.type='button';m.title=f?'Filtrar: '+l.toLowerCase():'Mostrar todos';m.setAttribute('aria-pressed',String(!!f&&filter.value===f));m.onclick=()=>{filter.value=filter.value===f?'':f;draw();drawMetrics();};m.append(el('span',l),el('strong',v));metrics.append(m);}}
 
  async function drawPending(){
   const {data,error}=await db.rpc('caucao_pendentes',{p_empresa:company.id});pending.replaceChildren();
@@ -46,7 +46,7 @@ export async function mountContasReceber({db,company,host,admin}){
    const when=el('td'),date=el('input');date.type='date';date.value=p.primeira_sugerida||'';date.setAttribute('aria-label','Primeira parcela de '+p.nome);when.append(date);tr.append(when);
    const act=el('td',null,'table-actions');
    if(p.caucao_manual)act.append(el('small','Já tem caução parcelada em Débitos extras'));
-   else if(admin){const b=el('button','Parcelar caução');b.type='button';b.onclick=async()=>{if(!date.value)return alert('Informe a data da primeira parcela.');if(!confirm('Criar as parcelas diárias da caução de '+p.nome+' a partir de '+brDate(date.value)+'?'))return;b.disabled=true;const r=await db.rpc('locacao_caucao_parcelar',{p_empresa:company.id,p_locacao:p.locacao_id,p_primeiro:date.value});if(r.error){alert(r.error.message);b.disabled=false;return;}window.bgClearListCache?.();await load();};act.append(b);}
+   else if(admin){const b=el('button','Parcelar caução');b.type='button';b.onclick=async()=>{if(!date.value)return alert('Informe a data da primeira parcela.');if(!await (window.bgConfirmar||confirm)('Criar as parcelas diárias da caução de '+p.nome+' a partir de '+brDate(date.value)+'?'))return;b.disabled=true;const r=await db.rpc('locacao_caucao_parcelar',{p_empresa:company.id,p_locacao:p.locacao_id,p_primeiro:date.value});if(r.error){alert(r.error.message);b.disabled=false;return;}window.bgClearListCache?.();await load();};act.append(b);}
    else act.append(el('small','O administrador parcela'));
    tr.append(act);tb.append(tr);}
  }
@@ -114,6 +114,6 @@ export async function mountContasReceber({db,company,host,admin}){
   payDialog.showModal();total.value=((g.vencidoTotal||g.itens[0]?.saldo||0)/100).toFixed(2);distribute();total.focus();total.select();
  }
 
- search.oninput=draw;filter.onchange=draw;refresh.onclick=load;window.addEventListener('bg-page-resume',load);
+ search.oninput=draw;filter.onchange=()=>{draw();drawMetrics();};refresh.onclick=load;window.addEventListener('bg-page-resume',load);
  await load();
 }

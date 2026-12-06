@@ -287,7 +287,7 @@ async function saveClient(event) {
 async function changeStatus(client) {
   const next = isActive(client) ? "Inativo" : "Ativo";
   const action = next === "Inativo" ? "retirar este cliente da lista de ativos" : "reativar este cliente";
-  if (!window.confirm(`Deseja ${action}? O cadastro e os documentos serão preservados.`)) return;
+  if (!await (window.bgConfirmar||confirm)(`Deseja ${action}? O cadastro e os documentos serão preservados.`)) return;
   const { error } = await supabase.from("clientes").update({ situacao: next }).eq("id", client.id);
   if (error) return notify(errorText(error), true);
   notify(next === "Inativo" ? "Cliente retirado da lista de ativos." : "Cliente reativado.");

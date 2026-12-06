@@ -112,7 +112,8 @@ fs.mkdirSync(path.join(root, "tmp", "qa"), { recursive: true });
     await page.waitForFunction(() => window.bgNavigationMetrics?.length === 1);
     assert.equal(
       await page.evaluate(() =>
-        getComputedStyle(document.documentElement)
+        // A cor da empresa continua aplicada no <html>; o tema (claro/escuro/misto) pinta por cima com o azul neon.
+        document.documentElement.style
           .getPropertyValue("--company-primary")
           .trim(),
       ),

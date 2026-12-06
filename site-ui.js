@@ -1,5 +1,21 @@
 // Menu recolhido lembrado neste aparelho: aplicado antes de desenhar, sem a tela pular.
 try{if(localStorage.getItem('bgsys:menu-recolhido')==='1')document.documentElement.classList.add('menu-recolhido');}catch{}
+// Tema escolhido por usuário (claro, escuro ou misto), antes de pintar; as telas dentro da moldura trocam ao vivo.
+(function(){
+ const root=document.documentElement,TEMAS=['claro','escuro','misto'];
+ const chave=()=>{try{const t=JSON.parse(localStorage.getItem('sb-xtelzwclrzzlsqjecscl-auth-token')||'null');return t?.user?.id?'bgsys:tema:'+t.user.id:'bgsys:tema';}catch{return 'bgsys:tema';}};
+ const ler=()=>{try{const v=localStorage.getItem(chave())||localStorage.getItem('bgsys:tema');return TEMAS.includes(v)?v:'misto';}catch{return 'misto';}};
+ const aplicar=v=>{root.dataset.tema=TEMAS.includes(v)?v:'misto';};
+ aplicar(ler());
+ window.bgTema={atual:()=>root.dataset.tema,definir(v){if(!TEMAS.includes(v))return;aplicar(v);try{localStorage.setItem(chave(),v);localStorage.setItem('bgsys:tema',v);}catch{}
+  try{for(const f of document.querySelectorAll('iframe'))f.contentDocument?.documentElement&&(f.contentDocument.documentElement.dataset.tema=v);}catch{}window.dispatchEvent(new CustomEvent('bg-tema',{detail:v}));}};
+ window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('bgsys:tema'))aplicar(ler());});
+ if(!document.querySelector('link[href*="/tema.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/tema.css?v=20261205';l.dataset.tema='1';
+  const fixar=()=>{if(l.parentNode!==document.head||document.head.lastElementChild!==l)document.head.append(l);};fixar();document.addEventListener('DOMContentLoaded',fixar,{once:true});}
+})();
+// Últimos erros da tela (vão junto quando o usuário usa "Informar erro" na barra superior).
+(function(){const guardar=t=>{try{const k='bgsys:erros',l=JSON.parse(sessionStorage.getItem(k)||'[]');l.push({em:new Date().toISOString(),tela:location.pathname,erro:String(t).slice(0,300)});sessionStorage.setItem(k,JSON.stringify(l.slice(-10)));}catch{}};
+ window.addEventListener('error',e=>guardar(e.message||e.error));window.addEventListener('unhandledrejection',e=>guardar(e.reason?.message||e.reason));})();
 // Runs in the document head, before content is painted. No permissions are cached.
 (function(){
  const root=document.documentElement,colors={cor_primaria:['--company-primary','--company-on-primary','#1d3fa8'],cor_sidebar:['--company-sidebar','--company-on-sidebar','#16191f'],cor_fundo:['--company-background','--company-on-background','#f4f5f7'],cor_paineis:['--company-surface','--company-on-surface','#ffffff']};
@@ -74,4 +90,5 @@ try{if(localStorage.getItem('bgsys:menu-recolhido')==='1')document.documentEleme
  document.addEventListener('DOMContentLoaded',()=>{decorate();new MutationObserver(()=>decorate()).observe(document.body,{childList:true,subtree:true});});
 })();
 
+(()=>{for(const src of ['/linha-ui.js?v=20261205','/dialogo.js?v=20261205']){const s=document.createElement('script');s.src=src;s.defer=true;document.head.append(s);}})();
 (()=>{const link=document.createElement('link');link.rel='stylesheet';link.href='/action-colors.css?v=20261030';document.head.append(link);const paint=root=>{for(const b of root.querySelectorAll('.btn,.table-actions button,.photo-actions button')){if(b.closest('.sidebar'))continue;const t=(b.textContent||b.getAttribute('aria-label')||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const tone=/^(excluir|remover|apagar)/.test(t)?'danger':/^(editar|gerenciar|reabrir)/.test(t)?'warning':/^(salvar|confirmar|registrar|cadastrar|concluir)/.test(t)?'success':/^(baixar|gerar|imprimir|ver |abrir|atualizar|consultar|classificar)/.test(t)?'info':'';if(tone)b.dataset.actionTone=tone;else delete b.dataset.actionTone;}};const start=()=>{paint(document);let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;paint(document);});}).observe(document.body,{childList:true,subtree:true});};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();})();

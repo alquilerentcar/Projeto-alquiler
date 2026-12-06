@@ -68,7 +68,7 @@ export async function mountLevantamento({db,company,host,admin}){
  aplicar.onclick=async()=>{
   const marcadas=linhas.filter(r=>r.inc),envio=[];for(const r of marcadas){const v=validarLinha(r.l,r.sis);if(v.erros.length)return conferir();envio.push(v.envio);}
   if(!envio.length)return;
-  if(!confirm(resumoTexto.textContent+'\n\nIsso só pode ser feito uma vez por locação. Confirmar o levantamento?'))return;
+  if(!await (window.bgConfirmar||confirm)(resumoTexto.textContent+'\n\nIsso só pode ser feito uma vez por locação. Confirmar o levantamento?'))return;
   const payload={p_empresa:company.id,p_operacao:operacao,p_corte:corteCarregado,p_linhas:envio},chave=JSON.stringify(payload);
   if(enviado&&enviado!==chave){erro.textContent='Este levantamento já foi enviado. Clique em Carregar lista para conferir o resultado antes de enviar de novo.';return;}
   enviado=chave;ocupado=true;aplicar.disabled=true;erro.textContent='';

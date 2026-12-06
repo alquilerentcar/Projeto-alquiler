@@ -32,7 +32,7 @@ $('#signature-select').onchange=()=>select().catch(e=>message(e.message));$('#si
 $('#signature-send').onclick=async()=>{
  if(busy||!selected||!pdfBytes||selected.assinatura_referencia||!active)return;
  const row=selected,client=clients.find(c=>c.id===row.cliente_id);if(!client?.email)return message('Cadastre o e-mail do locatário antes do envio.');
- if(!confirm(`Enviar este PDF definitivo para ${client.email}?`))return;
+ if(!await (window.bgConfirmar||confirm)(`Enviar este PDF definitivo para ${client.email}?`))return;
  busy=true;buttons();let sent=false;
  try{
  const fresh=await db.from('locacoes').select('*').eq('id',row.id).single();if(fresh.error)throw fresh.error;

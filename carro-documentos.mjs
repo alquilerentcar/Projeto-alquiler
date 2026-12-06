@@ -36,7 +36,7 @@ export async function abrirDocumentos(db,company,carro,opcoes={}){
    abrir.onclick=async()=>{abrir.disabled=true;try{const r=await db.storage.from('documentos-veiculos').createSignedUrl(d.arquivo_path,300);if(r.error)throw r.error;window.open(r.data.signedUrl,'_blank','noopener');}catch(e){aviso(erroSql(e),'erro');}finally{abrir.disabled=false;}};
    val.onclick=()=>{const f=el('div',null,'docv-grid'),l=el('label'),inp=el('input');inp.type='date';inp.value=d.validade||'';l.append(el('span','Nova validade'),inp);const ok=el('button','Salvar validade','btn btn-primary');ok.type='button';f.append(l,ok);it.after(f);inp.focus();
     ok.onclick=async()=>{ok.disabled=true;const {error}=await db.rpc('carro_documento_atualizar',{p_empresa:empresa,p_id:d.id,p_validade:inp.value||null,p_arquivar:false});if(error){aviso(erroSql(error),'erro');ok.disabled=false;return;}aviso('Validade atualizada.','ok');await carregar();};};
-   arq.onclick=async()=>{if(!confirm('Arquivar '+d.nome+'? Ele sai da lista, mas fica guardado no histórico.'))return;const {error}=await db.rpc('carro_documento_atualizar',{p_empresa:empresa,p_id:d.id,p_validade:d.validade,p_arquivar:true});if(error)return aviso(erroSql(error),'erro');marcados.delete(d.id);aviso('Documento arquivado.','ok');await carregar();};
+   arq.onclick=async()=>{if(!await (window.bgConfirmar||confirm)('Arquivar '+d.nome+'? Ele sai da lista, mas fica guardado no histórico.'))return;const {error}=await db.rpc('carro_documento_atualizar',{p_empresa:empresa,p_id:d.id,p_validade:d.validade,p_arquivar:true});if(error)return aviso(erroSql(error),'erro');marcados.delete(d.id);aviso('Documento arquivado.','ok');await carregar();};
    ac.append(abrir,val,arq);it.append(cb,info,ac);lista.append(it);});}
 
  // Anexar documento.
@@ -75,7 +75,7 @@ export async function abrirDocumentos(db,company,carro,opcoes={}){
  function mostrarEmail(){const c=clientes.get(quem.value);emailInfo.textContent=!c?'':c.email?'Vai para: '+c.email:'Este locatário não tem e-mail no cadastro. Cadastre o e-mail antes de enviar.';emailInfo.style.color=c&&!c.email?'#c0362c':'';}
  quem.onchange=mostrarEmail;
  mandar.onclick=async()=>{const c=clientes.get(quem.value);if(!c)return aviso('Escolha o locatário.','erro');if(!c.email)return aviso('O locatário não tem e-mail no cadastro.','erro');const ids=[...marcados].filter(id=>docs.some(d=>d.id===id));if(!ids.length)return aviso('Anexe o CRLV antes de enviar.','erro');
-  if(!confirm(`Enviar o CRLV do ${carro.placa} para ${c.email}?`))return;mandar.disabled=true;aviso('Enviando e-mail…');
+  if(!await (window.bgConfirmar||confirm)(`Enviar o CRLV do ${carro.placa} para ${c.email}?`))return;mandar.disabled=true;aviso('Enviando e-mail…');
   try{const r=await fetch('/api/email-documentos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({carro_id:carro.id,cliente_id:c.id,documentos:ids,motivo:motivo.value})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Não foi possível enviar.');
    aviso('E-mail enviado para '+j.email+'.','ok');carregarEnvios();import('./celebrar.mjs?v=20261128').then(m=>m.celebrar('E-mail enviado!','Documentos do '+carro.placa)).catch(()=>{});}catch(e){aviso(e.message,'erro');}finally{mandar.disabled=false;}};
 

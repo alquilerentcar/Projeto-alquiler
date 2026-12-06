@@ -145,7 +145,7 @@ async function saveSupplier(event) {
 }
 async function changeSupplierStatus(row) {
   const next = active(row) ? "Inativo" : "Ativo";
-  if (!window.confirm(`${next === "Inativo" ? "Retirar" : "Reativar"} este fornecedor? O cadastro será preservado.`)) return;
+  if (!await (window.bgConfirmar||confirm)(`${next === "Inativo" ? "Retirar" : "Reativar"} este fornecedor? O cadastro será preservado.`)) return;
   const { error } = await supabase.from("fornecedores").update({ situacao: next }).eq("id", row.id);
   if (error) return notify(message(error), true);
   await loadSuppliers();

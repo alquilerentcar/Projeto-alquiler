@@ -26,7 +26,7 @@ const estilo=()=>{if(document.getElementById('cadastro-convites-css'))return;con
 export function montarConvites({supabase,company,host,botaoHost,notify,aprovar}){
  estilo();let itens=[];
  // Botão "Link de cadastro" ao lado de "Novo cliente".
- const gerar=el('button','🔗 Link de cadastro','btn btn-quiet');gerar.type='button';gerar.id='cadastro-link-button';botaoHost.after(gerar);
+ const gerar=el('button',null,'btn btn-quiet');gerar.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Link de cadastro';gerar.type='button';gerar.id='cadastro-link-button';botaoHost.after(gerar);
  const dlg=el('dialog',null,'client-dialog cadastro-link-dialog');document.body.append(dlg);
  gerar.onclick=()=>abrirGerar();
  function abrirGerar(){dlg.replaceChildren();const head=el('div',null,'dialog-header'),body=el('div',null,'dialog-body'),foot=el('div',null,'dialog-footer');
@@ -56,7 +56,7 @@ export function montarConvites({supabase,company,host,botaoHost,notify,aprovar})
   const mostrar=r=>{campo.value=linkFixo(r.codigo);info.textContent=r.cadastros?r.cadastros+' cadastro(s) já chegaram por este link.':'';copiar.disabled=trocar.disabled=false;};
   supabase.rpc('cadastro_link_fixo',{p_empresa:company.id}).then(({data:r,error})=>{if(error){campo.value='';er.textContent=error.message||'Não foi possível carregar o link fixo.';return;}mostrar(r);});
   copiar.onclick=async()=>{try{await navigator.clipboard.writeText(campo.value);copiar.textContent='Copiado';}catch{campo.select();copiar.textContent='Selecione e copie';}};
-  trocar.onclick=async()=>{if(!confirm('Trocar o link fixo? O link atual para de funcionar na hora e você vai precisar colar o novo na IA do WhatsApp.'))return;trocar.disabled=true;er.textContent='';
+  trocar.onclick=async()=>{if(!await (window.bgConfirmar||confirm)('Trocar o link fixo? O link atual para de funcionar na hora e você vai precisar colar o novo na IA do WhatsApp.'))return;trocar.disabled=true;er.textContent='';
    const {data:r,error}=await supabase.rpc('cadastro_link_trocar',{p_empresa:company.id});if(error){er.textContent=error.message;trocar.disabled=false;return;}mostrar(r);copiar.textContent='Copiar link fixo';notify('Link trocado. Atualize o link na IA do WhatsApp.');};
   return box;}
 
@@ -71,7 +71,7 @@ export function montarConvites({supabase,company,host,botaoHost,notify,aprovar})
    info.append(el('strong',c.nome||'Sem nome'),el('span',[c.telefone?formatPhone(c.telefone):'',st,c.pelo_link_fixo?'pelo link fixo':'',c.status==='preenchido'?'enviado em '+data(c.preenchido_em):'criado em '+data(c.criado_em)].filter(Boolean).join(' · '),'cadastro-convite-info'));
    if(c.status==='preenchido'){const conf=el('button','Conferir e aprovar','btn btn-primary');conf.type='button';conf.onclick=()=>aprovar(c);acoes.append(conf);}
    const canc=el('button',c.status==='preenchido'?'Recusar':'Cancelar link','btn btn-quiet');canc.type='button';
-   canc.onclick=async()=>{if(!confirm(c.status==='preenchido'?'Recusar este cadastro? Ele não vira locatário (fica registrado).':'Cancelar este link? Ele para de funcionar.'))return;
+   canc.onclick=async()=>{if(!await (window.bgConfirmar||confirm)(c.status==='preenchido'?'Recusar este cadastro? Ele não vira locatário (fica registrado).':'Cancelar este link? Ele para de funcionar.'))return;
     const {error}=await supabase.rpc('cadastro_convite_cancelar',{p_empresa:company.id,p_id:c.id});if(error)return notify(error.message,true);notify('Feito.');carregar();};
    acoes.append(canc);linha.append(info,acoes);lista.append(linha);}
   host.append(lista);}

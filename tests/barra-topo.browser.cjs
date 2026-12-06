@@ -12,7 +12,7 @@ const tela=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><scrip
 <body class="interface-v2"><main class="main"><section class="panel"><h1>Painel de locação</h1><p>Resumo do dia.</p>
 <label>Buscar <input placeholder="Placa ou locatário"></label> <button class="btn btn-primary">Nova locação</button> <button class="btn btn-quiet">Filtrar</button>
 <table class="tp-tabela"><thead><tr><th>Placa</th><th>Veículo</th><th>Locatário</th><th>Diária</th></tr></thead><tbody>
-<tr><td>AAA1A11</td><td>ONIX</td><td>ANA MARIA</td><td>R$ 145,00</td></tr><tr><td>BBB2B22</td><td>HB20</td><td>JOÃO LIMA</td><td>R$ 150,00</td></tr></tbody></table></section></main></body></html>`;
+<tr><td>AAA1A11</td><td>ONIX</td><td>ANA MARIA</td><td>R$ 145,00</td></tr><tr><td>BBB2B22</td><td>HB20</td><td>JOÃO LIMA</td><td>R$ 150,00</td></tr></tbody></table></section><style>.cadastro-convite{background:#fff}.cadastro-convite.preenchido{background:#fffaf2;border:1px solid #f0b35a}</style><div class="cadastro-convite preenchido"><div><strong>FULANO DE TESTE</strong><span class="cadastro-convite-info">Aguardando conferência</span></div></div></main></body></html>`;
 function app(){let html=fs.readFileSync(root+'/app.html','utf8');
  html=html.replace(/<script type="module" src="\/app-shell\.js[^"]*"><\/script>/,`<script type="module">${fakeDb}
   import {iniciarBarraTopo} from '/barra-topo.mjs';window.alquilerContext=${JSON.stringify(contexto)};
@@ -41,6 +41,11 @@ function app(){let html=fs.readFileSync(root+'/app.html','utf8');
   // ☰ da barra recolhe e abre o menu (o botão da sidebar fica escondido, mas é ele que guarda a escolha).
   await barra.locator('.bt-recolher').click();assert.ok(await page.evaluate(()=>document.documentElement.classList.contains('menu-recolhido')),'menu recolhido');await page.waitForTimeout(300);await conferir('menu recolhido');await page.screenshot({path:path.join(prints,'barra-topo-recolhido.png')});
   await barra.locator('.bt-recolher').click();assert.ok(!await page.evaluate(()=>document.documentElement.classList.contains('menu-recolhido')),'menu aberto');
+  // Meu perfil e Empresas e módulos ficam só no menu do usuário (saem do menu lateral).
+  assert.equal(await page.locator('.sidebar a[href="perfil.html"]').isHidden(),true);assert.equal(await page.locator('.sidebar a[href="modulos.html"]').isHidden(),true);
+  // Misto: barra superior da mesma cor da lateral.
+  const corTopo=await page.evaluate(()=>getComputedStyle(document.querySelector('header.bt')).backgroundColor);
+  assert.equal(corTopo,await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--t-side').trim()).then(h=>{const n=parseInt(h.slice(1),16);return `rgb(${n>>16}, ${(n>>8)&255}, ${n&255})`;}),'misto: barra = lateral');
   // Tema padrão: misto (sidebar e barra escuras, conteúdo claro).
   const temaDe=()=>page.evaluate(()=>document.documentElement.dataset.tema);
   const temaTela=()=>page.frameLocator('#shell-content iframe').locator('html').getAttribute('data-tema');
@@ -55,6 +60,8 @@ function app(){let html=fs.readFileSync(root+'/app.html','utf8');
    assert.equal(await temaTela(),t,'a tela aberta troca junto');
    assert.equal(await barra.locator('.bt-temas button[aria-pressed="true"]').getAttribute('data-tema'),t);
    await page.waitForTimeout(700);const f=await fundo();assert.ok(t==='escuro'?luz(f)<60:luz(f)>200,t+': fundo '+f);
+   if(t==='escuro'){const card=page.frameLocator('#shell-content iframe').locator('.cadastro-convite');const [bg,cor]=await card.evaluate(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e.querySelector('strong')).color]);
+    assert.ok(luz(bg.replace(/rgba?\(([^)]*)\)/,(m,x)=>'rgb('+x.split(',').slice(0,3).join(',')+')'))<120||bg.startsWith('rgba'),'cartão escuro '+bg);assert.ok(luz(cor)>180,'nome legível '+cor);}
    await page.waitForTimeout(400);await page.screenshot({path:path.join(prints,`barra-topo-${t}.png`)});}
   // Lembrado por usuário: recarregar mantém "claro".
   assert.equal(await page.evaluate(()=>localStorage.getItem('bgsys:tema:u-maria')),'claro');

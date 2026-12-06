@@ -31,7 +31,8 @@ export function iniciarBarraTopo({db,host=document.querySelector('.shell-main'),
  menu.addEventListener("click",e=>{if(e.target.closest("a"))menu.hidden=true;});quem.onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;quem.setAttribute('aria-expanded',String(!menu.hidden));};
  document.addEventListener('click',e=>{if(!usuario.contains(e.target)){menu.hidden=true;quem.setAttribute('aria-expanded','false');}});
  barra.append(recolher,marca,el('div','bt-espaco'),temas,chat,usuario);
- host.insertBefore(barra,antes||host.firstChild);marcarTema();
+ // Barra na largura toda (acima do menu lateral); sem a moldura, fica dentro do conteúdo.
+ const shell=host.closest('.app-shell');if(shell)shell.before(barra);else host.insertBefore(barra,antes||host.firstChild);marcarTema();
 
  function contexto(c){if(!c)return;const co=c.company||{},nomeEmpresa=co.nome_fantasia||co.razao_social||'Grupo Alquiler';empresa.textContent=nomeEmpresa;empresa.title=nomeEmpresa;
   const url=String(co.logo_url||'');logo.classList.toggle('com-logo',!!url);logo.style.backgroundImage=url?`url("${url.replace(/"/g,'%22')}")`:'';logo.textContent=url?'':nomeEmpresa.charAt(0).toUpperCase();

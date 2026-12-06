@@ -34,8 +34,12 @@ function app(){let html=fs.readFileSync(root+'/app.html','utf8');
   assert.equal(await barra.locator('.bt-nome strong').innerText(),'Alquiler Rent a Car');
   assert.equal(await barra.locator('.bt-avatar').innerText(),'MS');assert.match(await barra.locator('.bt-quem').innerText(),/Maria Souza/);
   assert.ok(await page.evaluate(()=>document.documentElement.classList.contains('com-barra-topo')));
+  // Computador: a barra atravessa a tela toda e o menu lateral começa logo abaixo dela (inclusive recolhido).
+  const caixas=()=>page.evaluate(()=>{const r=e=>document.querySelector(e).getBoundingClientRect();const b=r('header.bt'),s=r('.sidebar'),c=r('#shell-content');return {bl:b.left,bw:b.width,bb:b.bottom,st:s.top,sb:s.bottom,ct:c.top,vw:innerWidth,vh:innerHeight,rola:document.documentElement.scrollHeight>innerHeight+1};});
+  const conferir=async q=>{const k=await caixas();assert.equal(k.bl,0,q);assert.ok(Math.abs(k.bw-k.vw)<=1,q+' largura '+JSON.stringify(k));assert.ok(Math.abs(k.st-k.bb)<=1&&Math.abs(k.ct-k.bb)<=1,q+' abaixo '+JSON.stringify(k));assert.ok(Math.abs(k.sb-k.vh)<=1,q+' menu até o fim');assert.ok(!k.rola,q+' sem rolagem na moldura');};
+  await conferir('menu aberto');
   // ☰ da barra recolhe e abre o menu (o botão da sidebar fica escondido, mas é ele que guarda a escolha).
-  await barra.locator('.bt-recolher').click();assert.ok(await page.evaluate(()=>document.documentElement.classList.contains('menu-recolhido')),'menu recolhido');
+  await barra.locator('.bt-recolher').click();assert.ok(await page.evaluate(()=>document.documentElement.classList.contains('menu-recolhido')),'menu recolhido');await page.waitForTimeout(300);await conferir('menu recolhido');await page.screenshot({path:path.join(prints,'barra-topo-recolhido.png')});
   await barra.locator('.bt-recolher').click();assert.ok(!await page.evaluate(()=>document.documentElement.classList.contains('menu-recolhido')),'menu aberto');
   // Tema padrão: misto (sidebar e barra escuras, conteúdo claro).
   const temaDe=()=>page.evaluate(()=>document.documentElement.dataset.tema);

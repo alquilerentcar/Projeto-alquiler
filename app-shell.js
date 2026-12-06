@@ -4,7 +4,7 @@ import { renderAppContext, loadAppContext, freshContext } from "./app-context.js
 import { canOpen } from "./access-policy.js";
 import { startNavigation } from "./runtime/shell-navigation.js";
 import { resolveRoute } from "./runtime/navigation.js";
-import { iniciarBarraTopo } from "./barra-topo.mjs?v=20261205";
+import { iniciarBarraTopo } from "./barra-topo.mjs?v=20261206-largura";
 const db = createClient(
   "https://xtelzwclrzzlsqjecscl.supabase.co",
   "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3",

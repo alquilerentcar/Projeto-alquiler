@@ -5,11 +5,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {montarConvites} from './cadastro-convites.mjs?v=20261202-fixo';
+import {montarNacionalidade} from './nacionalidade.mjs?v=20261205';
 import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204c';
 
 const SUPABASE_URL = "https://xtelzwclrzzlsqjecscl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3";
 const DOCUMENT_BUCKET = "documentos-clientes";
+montarNacionalidade(document.querySelector("#client-form")?.elements.namedItem("nacionalidade"));
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },

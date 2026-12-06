@@ -3,9 +3,11 @@
 // que confere o link, filtra os campos e deixa o cadastro aguardando a conferência da locadora.
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {validCpf,validPhone,validEmail,formatCpf,formatPhone,onlyDigits,normalizePhone,upperName} from './cadastro-core.mjs';
+import {montarNacionalidade} from './nacionalidade.mjs?v=20261205';
 
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3',{auth:{persistSession:false,autoRefreshToken:false}});
 const $=s=>document.querySelector(s),form=$('#cp-form'),aviso=$('#cp-aviso'),erro=$('#cp-erro');
+montarNacionalidade(form.elements.nacionalidade,{padrao:'brasileiro(a)'});
 // Link individual: /cadastro#c=CÓDIGO. Link fixo da empresa (para a IA/WhatsApp): /cadastro?l=CÓDIGO ou #l=CÓDIGO.
 let token=new URLSearchParams(location.hash.slice(1)).get('c')||'';
 const codigoFixo=(new URLSearchParams(location.search).get('l')||new URLSearchParams(location.hash.slice(1)).get('l')||'').toLowerCase();

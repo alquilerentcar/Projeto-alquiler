@@ -21,7 +21,7 @@ function iniciarMapa(){if(mapa||!window.L)return;mapa=L.map('trk-mapa',{zoomCont
  camadaCarros=L.layerGroup().addTo(mapa);camadaTrajeto=L.layerGroup().addTo(mapa);}
 
 async function carregar(){if(carregando)return;carregando=true;$('#trk-erro').textContent='';$('#trk-atualizar').disabled=true;$('#trk-hora').textContent='Atualizando…';
- try{const [painel,cli,r]=await Promise.all([db.rpc('frota_painel',{}),db.from('clientes').select('id,nome_completo'),api()]);
+ try{const [painel,cli,r]=await Promise.all([db.rpc('frota_painel',{p_empresa:company.id}),db.from('clientes').select('id,nome_completo'),api()]);
   if(painel.error)throw new Error(painel.error.message);
   clientes=new Map((cli.data||[]).map(c=>[c.id,c.nome_completo]));
   if(!r.ativo){dados={linhas:[],sobra:[]};desenhar();$('#trk-erro').textContent='A Strategia ainda não está ligada: falta a chave STRATEGIA_API_HASH na Vercel (Production) e o Redeploy.';return;}

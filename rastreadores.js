@@ -10,7 +10,7 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.te
 const fmtKm=n=>n==null||!Number.isFinite(Number(n))?'—':Math.round(Number(n)).toLocaleString('pt-BR')+' km';
 const agoraLocal=()=>new Date(Date.now()-4*3600000).toISOString().slice(0,16);
 const paraApi=v=>String(v||'').replace('T',' ').slice(0,16);
-let dados={linhas:[],sobra:[]},clientes=new Map(),selecionada=null,filtroMetrica='',mapa=null,camadaCarros=null,camadaTrajeto=null,carregando=false;
+let player=null,trajetoNaTela=false,dados={linhas:[],sobra:[]},clientes=new Map(),selecionada=null,filtroMetrica='',mapa=null,camadaCarros=null,camadaTrajeto=null,carregando=false;
 const marcadores=new Map();
 
 function notify(t){$('#toast').textContent=t;$('#toast').classList.add('show');setTimeout(()=>$('#toast').classList.remove('show'),5000);}
@@ -55,16 +55,21 @@ function desenhar(){const L_=dados.linhas,cont=c=>L_.filter(l=>l.estado.codigo==
  desenharMapa(vis);}
 
 function desenharMapa(vis){iniciarMapa();if(!mapa)return;camadaCarros.clearLayers();marcadores.clear();const pts=[];
- for(const l of vis){const v=l.veiculo;if(v?.lat==null||v?.lng==null)continue;
+ // Carro escolhido: só ele no mapa. Com o trajeto na tela, o trajeto ocupa o mapa (sem os outros carros).
+ const noMapa=selecionada?(trajetoNaTela?[]:dados.linhas.filter(l=>l.carro.id===selecionada.carro.id)):vis;
+ for(const l of noMapa){const v=l.veiculo;if(v?.lat==null||v?.lng==null)continue;
   const cls=l.alertas.length?'alerta':l.estado.codigo;
   const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'',html:`<div class="trk-marcador ${cls}">${String(l.carro.placa).slice(-4)}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:l.carro.placa});
   m.bindTooltip(`${l.carro.placa} · ${l.estado.texto}`);m.on('click',()=>mostrarDetalhe(l,false));m.addTo(camadaCarros);marcadores.set(l.carro.id,m);pts.push([v.lat,v.lng]);}
  if(!selecionada&&pts.length)mapa.fitBounds(pts,{padding:[30,30],maxZoom:14});}
 
-function mostrarDetalhe(l,centralizar){selecionada=l;document.querySelectorAll('.trk-item').forEach(b=>b.classList.toggle('sel',b.dataset.placa===l.carro.placa));
+function verTodos(){pararPlayer();selecionada=null;trajetoNaTela=false;camadaTrajeto?.clearLayers();$('#trk-detalhe').hidden=true;desenhar();}
+function pararPlayer(){if(player){player.parar();player=null;}}
+function mostrarDetalhe(l,centralizar){const outro=selecionada?.carro.id!==l.carro.id;selecionada=l;if(outro){pararPlayer();trajetoNaTela=false;camadaTrajeto?.clearLayers();}document.querySelectorAll('.trk-item').forEach(b=>b.classList.toggle('sel',b.dataset.placa===l.carro.placa));
  const d=$('#trk-detalhe');d.hidden=false;d.replaceChildren();const v=l.veiculo;
- const cab=el('header');cab.append(el('h2',`${l.carro.placa} · ${l.carro.modelo||''}`),el('span',l.estado.texto,'trk-selo '+l.estado.codigo));d.append(cab);
- if(!v){d.append(el('p','Nenhum rastreador da Strategia com essa placa. Confira se a placa está cadastrada no aparelho.','trk-nota'));camadaTrajeto?.clearLayers();return;}
+ const cab=el('header'),todos=el('button','← Ver todos os carros','btn btn-quiet trk-todos');todos.type='button';todos.onclick=verTodos;
+ cab.append(el('h2',`${l.carro.placa} · ${l.carro.modelo||''}`),el('span',l.estado.texto,'trk-selo '+l.estado.codigo),todos);d.append(cab);
+ if(!v){d.append(el('p','Nenhum rastreador da Strategia com essa placa. Confira se a placa está cadastrada no aparelho.','trk-nota'));desenharMapa([]);return;}
  const dados_=el('div',null,'trk-dados'),item=(t,val)=>{const x=el('div');x.append(el('span',t),document.createTextNode(val||'—'));dados_.append(x);};
  item('Situação no sistema',[l.situacao.texto,quem(l)].filter(Boolean).join(' · '));item('Rastreador',v.nome);item('Última comunicação',v.ultima_comunicacao||'');
  item('Velocidade',v.velocidade!=null?Math.round(v.velocidade)+' km/h':'');item('Parado há',v.parado_seg!=null&&l.estado.codigo!=='andando'?horas(v.parado_seg/3600):(v.parado_txt||''));
@@ -76,26 +81,52 @@ function mostrarDetalhe(l,centralizar){selecionada=l;document.querySelectorAll('
  de.type=ate.type='datetime-local';de.value=agoraLocal().slice(0,10)+'T00:00';ate.value=agoraLocal();
  const lab=(t,i)=>{const x=el('label',t);x.append(i);return x;};hist.append(lab('De',de),lab('Até',ate),ver);
  const resumo=el('div',null,'trk-resumo');d.append(el('h3','Histórico de localização'),hist,resumo);
- ver.onclick=()=>trajeto(v,paraApi(de.value),paraApi(ate.value),resumo,ver);
- camadaTrajeto?.clearLayers();
- if(centralizar&&mapa&&v.lat!=null)mapa.setView([v.lat,v.lng],15);
+ ver.onclick=()=>trajeto(l,paraApi(de.value),paraApi(ate.value),resumo,ver);
+ if(outro||centralizar)desenharMapa([]);
+ if((outro||centralizar)&&mapa&&v.lat!=null&&!trajetoNaTela)mapa.setView([v.lat,v.lng],15);
  marcadores.get(l.carro.id)?.openTooltip();}
 
-async function trajeto(v,de,ate,resumo,botao){if(!de||!ate||de>=ate)return notify('Escolha o período (início antes do fim).');
+async function trajeto(l,de,ate,resumo,botao){const v=l.veiculo;if(!de||!ate||de>=ate)return notify('Escolha o período (início antes do fim).');pararPlayer();
  botao.disabled=true;resumo.replaceChildren(el('p','Buscando o trajeto na Strategia…','trk-nota'));
  try{const {trajeto:t}=await api(`?veiculo=${encodeURIComponent(v.id)}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`);
   camadaTrajeto.clearLayers();resumo.replaceChildren();
-  if(!t.pontos.length){resumo.append(el('p','Sem posições nesse período (carro parado o tempo todo ou rastreador sem sinal).','trk-nota'));return;}
+  if(!t.pontos.length){trajetoNaTela=false;desenharMapa([]);resumo.append(el('p','Sem posições nesse período (carro parado o tempo todo ou rastreador sem sinal).','trk-nota'));return;}
+  trajetoNaTela=true;desenharMapa([]);
   const linha=L.polyline(t.pontos.map(p=>[p[0],p[1]]),{color:'#2563eb',weight:4,opacity:.85}).addTo(camadaTrajeto);
   L.circleMarker(t.pontos[0].slice(0,2),{radius:7,color:'#fff',weight:2,fillColor:'#10b981',fillOpacity:1}).bindTooltip('Início · '+t.pontos[0][2]).addTo(camadaTrajeto);
   const fim=t.pontos[t.pontos.length-1];L.circleMarker(fim.slice(0,2),{radius:7,color:'#fff',weight:2,fillColor:'#ef4444',fillOpacity:1}).bindTooltip('Fim · '+fim[2]).addTo(camadaTrajeto);
   for(const p of t.paradas)if(p.lat!=null&&p.lng!=null)L.circleMarker([p.lat,p.lng],{radius:5,color:'#fff',weight:1.5,fillColor:'#f59e0b',fillOpacity:1}).bindTooltip(`Parado ${p.duracao||''} · ${p.inicio||''}`).addTo(camadaTrajeto);
   mapa.fitBounds(linha.getBounds(),{padding:[30,30]});
+  resumo.append(montarPlayer(l,t.pontos));
   resumo.append(el('p',`Rodou ${t.distancia||fmtKm(t.km)} · andando ${t.tempo_andando||'—'} · parado ${t.tempo_parado||'—'} · velocidade máxima ${t.velocidade_maxima||'—'}`));
   if(t.paradas.length){resumo.append(el('strong',`Paradas (${t.paradas.length})`));const ol=el('ol',null,'trk-paradas');
    for(const p of t.paradas){const li=el('li',`${p.inicio||''} · ${p.duracao||''}`);if(p.lat!=null)li.onclick=()=>mapa.setView([p.lat,p.lng],17);ol.append(li);}resumo.append(ol);}
  }catch(e){resumo.replaceChildren(el('p',e.message||'Não foi possível buscar o trajeto.','trk-nota'));}
  finally{botao.disabled=false;}}
+
+// Reprodução do trajeto como um vídeo: o carro anda pela rota, com hora, velocidade, pausa e barra para avançar/voltar.
+function montarPlayer(l,pontos){
+ const box=el('div',null,'trk-player'),play=el('button','▶ Reproduzir','btn btn-primary'),barra=el('input'),vel=el('select'),info=el('span','','trk-player-info'),seguir=el('label',null,'trk-seguir'),chk=el('input');
+ play.type='button';barra.type='range';barra.min='0';barra.max=String(Math.max(pontos.length-1,0));barra.step='any';barra.value='0';barra.setAttribute('aria-label','Posição no trajeto');
+ for(const [s,t] of [['60','Lento (1 min)'],['30','Normal (30 s)'],['12','Rápido (12 s)']])vel.add(new Option(t,s));vel.value='30';vel.setAttribute('aria-label','Velocidade da reprodução');
+ chk.type='checkbox';chk.checked=true;seguir.append(chk,document.createTextNode(' Seguir o carro'));
+ box.append(play,barra,vel,seguir,info);
+ const rastro=L.polyline([],{color:'#22d3ee',weight:6,opacity:.95}).addTo(camadaTrajeto);
+ const carro=L.marker(pontos[0].slice(0,2),{icon:L.divIcon({className:'',html:`<div class="trk-marcador andando trk-carro-anim">${String(l.carro.placa).slice(-4)}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),zIndexOffset:1000}).addTo(camadaTrajeto);
+ let pos=0,rodando=false,raf=0,ultimo=0;
+ const ponto=f=>{const i=Math.min(Math.floor(f),pontos.length-1),j=Math.min(i+1,pontos.length-1),k=f-i,a=pontos[i],b=pontos[j];return {lat:a[0]+(b[0]-a[0])*k,lng:a[1]+(b[1]-a[1])*k,i:k<.5?i:j};};
+ function mostrar(){const p=ponto(pos),atual=pontos[p.i];carro.setLatLng([p.lat,p.lng]);
+  rastro.setLatLngs([...pontos.slice(0,Math.floor(pos)+1).map(x=>[x[0],x[1]]),[p.lat,p.lng]]);barra.value=String(pos);
+  info.textContent=`${atual[2]||''}${atual[3]!=null?' · '+Math.round(atual[3])+' km/h':''}`;
+  if(chk.checked&&rodando&&!mapa.getBounds().pad(-.2).contains([p.lat,p.lng]))mapa.panTo([p.lat,p.lng],{animate:true});}
+ function quadro(ts){if(!rodando)return;const dt=ultimo?(ts-ultimo)/1000:0;ultimo=ts;pos=Math.min(pos+dt*(pontos.length-1)/Number(vel.value),pontos.length-1);mostrar();
+  if(pos>=pontos.length-1){pausar();play.textContent='↺ Ver de novo';return;}raf=requestAnimationFrame(quadro);}
+ function tocar(){if(pos>=pontos.length-1)pos=0;rodando=true;ultimo=0;play.textContent='⏸ Pausar';raf=requestAnimationFrame(quadro);}
+ function pausar(){rodando=false;cancelAnimationFrame(raf);play.textContent='▶ Continuar';}
+ play.onclick=()=>rodando?pausar():tocar();
+ barra.oninput=()=>{pos=Number(barra.value);mostrar();};
+ mostrar();player={parar(){rodando=false;cancelAnimationFrame(raf);},estado:()=>({pos,rodando})};box.dataset.pontos=String(pontos.length);
+ return box;}
 
 $('#trk-atualizar').onclick=carregar;$('#trk-busca').oninput=()=>desenhar();$('#trk-filtro').onchange=()=>{filtroMetrica='';desenhar();};
 iniciarMapa();await carregar();

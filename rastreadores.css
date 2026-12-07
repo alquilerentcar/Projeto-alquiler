@@ -43,3 +43,10 @@ html[data-tema="escuro"] .leaflet-tile-pane{filter:brightness(.75) contrast(1.1)
 @keyframes trk-pulsa{50%{box-shadow:0 0 0 6px rgba(16,185,129,0)}}
 @media(max-width:1000px){.trk-layout{grid-template-columns:1fr}.trk-lista-painel{max-height:none;min-height:0}.trk-lista{max-height:340px}.trk-metricas{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:560px){.trk-metricas{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.trk-detalhe header .trk-todos{margin-left:auto}
+.trk-player{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border:1px solid color-mix(in srgb,var(--t-neon,#22d3ee) 40%,var(--ui-border,#e1e6ef));border-radius:12px;background:color-mix(in srgb,var(--t-neon,#22d3ee) 6%,transparent);margin-bottom:10px}
+.trk-player input[type=range]{flex:1;min-width:180px;accent-color:#0ea5e9}
+.trk-player select{border:1px solid var(--ui-border,#dfe6f0);border-radius:9px;padding:7px;background:var(--t-sup,#fff);color:inherit}
+.trk-player-info{flex-basis:100%;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--t-suave,#64748b)}
+.trk-seguir{font-size:12px;display:flex;align-items:center;gap:4px}
+.trk-carro-anim{box-shadow:0 0 0 4px rgba(34,211,238,.35),0 0 16px rgba(34,211,238,.8)!important}

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const stubAuth=`export async function requireAuth(){window.alquilerContext={company:{id:'e',nome:'ALQUILER'}};}export function bindLogout(){}`;
 const stubSupabase=`export function createClient(){
  const q=rows=>{const o={select(){return o},eq(){return o},then(r){r({data:rows,error:null})}};return o;};
- return {from:()=>q([{id:'k1',nome_completo:'ANA MARIA'}]),rpc:async(n,a)=>a?.p_empresa!=='e'?{data:null,error:{message:'Could not find the function public.frota_painel without parameters'}}:({data:{carros:[
+ return {from:()=>q([{id:'k1',nome_completo:'ANA MARIA'}]),rpc:async(n,a)=>n==='rastreador_config_ler'?{data:{emails:[],email_empresa:'empresa@x.test',pode_editar:true},error:null}:n==='rastreador_config_salvar'?{data:{emails:a.p_emails,email_empresa:'empresa@x.test',pode_editar:true},error:null}:a?.p_empresa!=='e'?{data:null,error:{message:'Could not find the function public.frota_painel without parameters'}}:({data:{carros:[
   {id:'c1',empresa_id:'e',placa:'QZA1B23',modelo:'TERA',situacao:'Locado'},{id:'c2',empresa_id:'e',placa:'ABC1D23',modelo:'GOL',situacao:'Locado'},
   {id:'c3',empresa_id:'e',placa:'MAN0T00',modelo:'ONIX',situacao:'Manutenção'},{id:'c4',empresa_id:'e',placa:'PAT1O00',modelo:'ARGO',situacao:'Disponível'},
   {id:'c5',empresa_id:'e',placa:'SEM0R00',modelo:'MOBI',situacao:'Disponível'}],
@@ -20,6 +20,7 @@ const trajeto={km:42.1,distancia:'42.1 km',tempo_andando:'1h 30min',tempo_parado
   await page.route('https://esm.sh/**',r=>r.fulfill({contentType:'text/javascript',body:stubSupabase}));
   await page.route('https://qa.test/**',r=>{const u=new URL(r.request().url()),f=u.pathname.slice(1)||'rastreadores.html';
    if(f==='api/rastreadores'){pedidos.push(u.search);return r.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('veiculo')?{ativo:true,trajeto}:{ativo:true,agora:'2026-12-06T14:00:00Z',veiculos})});}
+   if(f==='api/rastreadores/avisos-agora')return r.fulfill({contentType:'application/json',body:JSON.stringify({empresas:1,alertas:3,emails:2,erros:[]})});
    if(f==='rastreadores.html')return r.fulfill({contentType:'text/html',body:fs.readFileSync(root+'/rastreadores.html','utf8').replace(/<script src="sidebar[^>]*><\/script>/,'')});
    if(f==='auth-guard.js')return r.fulfill({contentType:'text/javascript',body:stubAuth});
    const file=path.join(root,f);if(fs.existsSync(file))return r.fulfill({contentType:f.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync(file)});
@@ -63,6 +64,10 @@ const trajeto={km:42.1,distancia:'42.1 km',tempo_andando:'1h 30min',tempo_parado
   await page.waitForTimeout(800);assert.match(await player.innerText(),/Continuar/,'pausado continua parado');
   await page.waitForTimeout(1500);await page.screenshot({path:path.join(root,'tests','prints','rastreadores-trajeto.png'),fullPage:true});
   await det.getByRole('button',{name:'← Ver todos os carros'}).click();assert.equal(await page.locator('.trk-marcador').count(),4,'volta todos');assert.equal(await page.locator('.trk-carro-anim').count(),0);
-  assert.deepEqual(erros,[]);console.log('browser ok: aba Rastreadores (lista, alertas, mapa, trajeto)');
+  await page.click('#trk-email');const dlg=page.locator('#trk-email-dialog');await dlg.getByText(/empresa@x\.test/).waitFor();
+  await dlg.locator('textarea').fill('gestor@x.test\nfrota@x.test');await dlg.getByRole('button',{name:'Salvar'}).click();
+  await dlg.getByRole('button',{name:'Enviar agora'}).click();await dlg.getByText(/3 alerta\(s\) · 2 e-mail/).waitFor();
+  assert.equal(await dlg.locator('textarea').inputValue(),'gestor@x.test\nfrota@x.test');await page.click('#trk-email-fechar');
+  assert.deepEqual(erros,[]);console.log('browser ok: aba Rastreadores (lista, alertas, mapa, trajeto, e-mail dos alertas)');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

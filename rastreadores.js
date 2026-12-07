@@ -128,6 +128,24 @@ function montarPlayer(l,pontos){
  mostrar();player={parar(){rodando=false;cancelAnimationFrame(raf);},estado:()=>({pos,rodando})};box.dataset.pontos=String(pontos.length);
  return box;}
 
+// Quem recebe o e-mail diário dos alertas (06:00). Sem lista, vai para o e-mail da empresa.
+async function abrirEmail(){const dlg=$('#trk-email-dialog'),corpo=$('#trk-email-corpo');corpo.replaceChildren(el('p','Carregando…','trk-nota'));if(!dlg.open)dlg.showModal();
+ const {data:c,error}=await db.rpc('rastreador_config_ler',{p_empresa:company.id});
+ if(error){corpo.replaceChildren(el('p',error.code==='PGRST202'?'Falta rodar sql/rastreador_avisos.sql no Supabase.':error.message,'trk-nota'));return;}
+ corpo.replaceChildren();
+ corpo.append(el('p','Todo dia às 06:00 (Manaus) o sistema manda a lista de alertas da tela — locado parado há 12h ou mais, em manutenção parado há 48h ou mais, locado sem sinal — e coloca os mesmos avisos no sino de Notificações. Sem alertas, não manda e-mail.','trk-nota'));
+ const area=el('textarea');area.rows=4;area.placeholder='Um e-mail por linha';area.value=(c.emails||[]).join('\n');area.disabled=!c.pode_editar;area.setAttribute('aria-label','E-mails que recebem');
+ const lab=el('label','Quem recebe');lab.className='trk-email-lab';lab.append(area);corpo.append(lab);
+ const padrao=el('p',(c.emails||[]).length?'':(c.email_empresa?`Lista vazia: vai para o e-mail da empresa (${c.email_empresa}).`:'Lista vazia e a empresa não tem e-mail cadastrado: ninguém recebe.'),'trk-nota');corpo.append(padrao);
+ const msg=el('p','','trk-nota'),acoes=el('div',null,'trk-email-acoes');
+ if(c.pode_editar){const salvar=el('button','Salvar','btn btn-primary'),agora=el('button','Enviar agora','btn btn-quiet');salvar.type=agora.type='button';
+  salvar.onclick=async()=>{salvar.disabled=true;const lista=area.value.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);const {data:n,error:er}=await db.rpc('rastreador_config_salvar',{p_empresa:company.id,p_emails:lista});salvar.disabled=false;
+   if(er){msg.textContent=er.message;return;}area.value=(n.emails||[]).join('\n');padrao.textContent=(n.emails||[]).length?'':(n.email_empresa?`Lista vazia: vai para o e-mail da empresa (${n.email_empresa}).`:'Lista vazia e a empresa não tem e-mail cadastrado: ninguém recebe.');msg.textContent='Salvo.';};
+  agora.onclick=async()=>{agora.disabled=true;msg.textContent='Enviando…';try{const r=await fetch('/api/rastreadores/avisos-agora',{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Falhou ('+r.status+').');
+   msg.textContent=j.alertas?`${j.alertas} alerta(s) · ${j.emails} e-mail(s) enviado(s).`+(j.erros?.length?' Problemas: '+j.erros.join('; '):''):'Nenhum alerta agora: nada foi enviado.';}catch(e){msg.textContent=e.message;}finally{agora.disabled=false;}};
+  acoes.append(salvar,agora);}else corpo.append(el('p','Somente o administrador da empresa altera quem recebe.','trk-nota'));
+ corpo.append(acoes,msg);}
+$('#trk-email').onclick=abrirEmail;$('#trk-email-fechar').onclick=()=>$('#trk-email-dialog').close();
 $('#trk-atualizar').onclick=carregar;$('#trk-busca').oninput=()=>desenhar();$('#trk-filtro').onchange=()=>{filtroMetrica='';desenhar();};
 iniciarMapa();await carregar();
 // Atualiza sozinho a cada 2 minutos com a aba aberta.

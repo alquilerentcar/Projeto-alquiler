@@ -313,7 +313,7 @@ async function handler(request,response) {
     catch(error){return json(response,error.status||500,{error:error.status?error.message:'Não foi possível consultar os rastreadores.'});}
   }
   // Rastreadores: manda agora o e-mail de alertas da empresa (o mesmo da rotina diária). Só o administrador.
-  if(route==='/api/rastreadores/avisos-agora'&&request.method==='POST'){
+  if(route==='/api/rastreadores-avisos'&&request.method==='POST'){
     try{const empresa=request.headers['x-empresa-id'];
       if(!empresa||!await rpcUser(request,'acesso_admin_empresa',{p_empresa:empresa}))throw Object.assign(new Error('Somente o administrador da empresa.'),{status:403});
       if(!process.env.SUPABASE_SERVICE_ROLE_KEY)throw Object.assign(new Error('Servidor sem a chave de serviço.'),{status:503});

@@ -141,7 +141,7 @@ async function abrirEmail(){const dlg=$('#trk-email-dialog'),corpo=$('#trk-email
  if(c.pode_editar){const salvar=el('button','Salvar','btn btn-primary'),agora=el('button','Enviar agora','btn btn-quiet');salvar.type=agora.type='button';
   salvar.onclick=async()=>{salvar.disabled=true;const lista=area.value.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);const {data:n,error:er}=await db.rpc('rastreador_config_salvar',{p_empresa:company.id,p_emails:lista});salvar.disabled=false;
    if(er){msg.textContent=er.message;return;}area.value=(n.emails||[]).join('\n');padrao.textContent=(n.emails||[]).length?'':(n.email_empresa?`Lista vazia: vai para o e-mail da empresa (${n.email_empresa}).`:'Lista vazia e a empresa não tem e-mail cadastrado: ninguém recebe.');msg.textContent='Salvo.';};
-  agora.onclick=async()=>{agora.disabled=true;msg.textContent='Enviando…';try{const r=await fetch('/api/rastreadores/avisos-agora',{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Falhou ('+r.status+').');
+  agora.onclick=async()=>{agora.disabled=true;msg.textContent='Enviando…';try{const r=await fetch('/api/rastreadores-avisos',{method:'POST'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Falhou ('+r.status+').');
    msg.textContent=j.alertas?`${j.alertas} alerta(s) · ${j.emails} e-mail(s) enviado(s).`+(j.erros?.length?' Problemas: '+j.erros.join('; '):''):'Nenhum alerta agora: nada foi enviado.';}catch(e){msg.textContent=e.message;}finally{agora.disabled=false;}};
   acoes.append(salvar,agora);}else corpo.append(el('p','Somente o administrador da empresa altera quem recebe.','trk-nota'));
  corpo.append(acoes,msg);}

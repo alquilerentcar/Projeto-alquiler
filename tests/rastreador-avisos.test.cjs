@@ -31,6 +31,6 @@ const enviados=[];const email={configurado:()=>true,emailValido:e=>/^[^\s@]+@[^\
  const http=require('node:http');process.env.SUPABASE_SERVICE_ROLE_KEY='srv';let admin=false;
  const f2=global.fetch;global.fetch=async(url,init)=>String(url).endsWith('/rpc/acesso_admin_empresa')?new Response(JSON.stringify(admin)):String(url).endsWith('/rpc/acesso_modulo')?new Response('true'):f2(url,init);
  const srv=http.createServer(require('../server.js'));await new Promise(r=>srv.listen(0,'127.0.0.1',r));
- try{const res=await realFetch('http://127.0.0.1:'+srv.address().port+'/api/rastreadores/avisos-agora',{method:'POST',headers:{Authorization:'Bearer jwt','x-empresa-id':E1}});assert.equal(res.status,403,await res.text());}finally{srv.close();}
+ try{const res=await realFetch('http://127.0.0.1:'+srv.address().port+'/api/rastreadores-avisos',{method:'POST',headers:{Authorization:'Bearer jwt','x-empresa-id':E1}});assert.equal(res.status,403,await res.text());}finally{srv.close();}
  console.log('PASS rotina dos rastreadores: alertas por empresa, sino, e-mail para a lista ou para a empresa, só administrador envia agora.');
 })().catch(e=>{console.error(e);process.exit(1);});

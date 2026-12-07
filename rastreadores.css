@@ -50,3 +50,8 @@ html[data-tema="escuro"] .leaflet-tile-pane{filter:brightness(.75) contrast(1.1)
 .trk-player-info{flex-basis:100%;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--t-suave,#64748b)}
 .trk-seguir{font-size:12px;display:flex;align-items:center;gap:4px}
 .trk-carro-anim{box-shadow:0 0 0 4px rgba(34,211,238,.35),0 0 16px rgba(34,211,238,.8)!important}
+.trk-email-dialog{width:min(560px,calc(100vw - 28px))}
+.trk-email-corpo{padding:16px 22px 22px;display:grid;gap:10px}
+.trk-email-lab{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700}
+.trk-email-lab textarea{border:1px solid var(--ui-border,#dfe6f0);border-radius:10px;padding:10px;font:inherit;font-weight:400;background:var(--t-sup,#fff);color:inherit}
+.trk-email-acoes{display:flex;gap:8px}

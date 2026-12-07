@@ -81,7 +81,7 @@ function app(){let html=fs.readFileSync(root+'/app.html','utf8');
   // Menu do usuário.
   await barra.locator('.bt-quem').click();assert.ok(await barra.getByRole('link',{name:'Meu perfil'}).isVisible());assert.ok(await barra.getByRole('button',{name:'Sair'}).isVisible());
   // Celular: barra compacta.
-  await page.setViewportSize({width:390,height:800});await page.mouse.click(200,700);await page.waitForTimeout(500);
+  await page.setViewportSize({width:390,height:800});await page.keyboard.press('Escape');await page.waitForTimeout(500);
   assert.equal(await barra.locator('.bt-nome').isHidden(),true);assert.equal(await barra.locator('.bt-temas button span').first().isHidden(),true);
   const larg=await barra.evaluate(b=>b.scrollWidth<=b.clientWidth+1);assert.ok(larg,'barra cabe no celular');
   assert.equal(await page.locator('.mobile-menu-toggle').isHidden(),true,'faixa antiga some');

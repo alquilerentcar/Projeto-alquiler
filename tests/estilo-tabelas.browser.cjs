@@ -28,7 +28,7 @@ const stubSupabase=`export function createClient(){const t={
   const acoes=linha('AAA1A11').locator('td.table-actions');await acoes.locator('.la-mais-btn').waitFor();
   const visiveis=await acoes.locator(':scope > button:visible, :scope > a:visible').count();assert.equal(visiveis,1,'só 1 botão à vista');
   assert.equal(await acoes.locator('.la-menu').isHidden(),true);
-  await acoes.locator('.la-mais-btn').click();const menu=acoes.locator('.la-menu');assert.equal(await menu.isVisible(),true);
+  await acoes.locator('.la-mais-btn').click();const menu=acoes.locator('.la-menu');await menu.waitFor({state:'visible',timeout:3000});
   for(const t of ['Histórico completo','Alterar locatário','Encerrar ocupação','Substituir veículo'])await menu.getByText(t,{exact:true}).waitFor({state:'visible',timeout:3000});
   await page.screenshot({path:path.join(prints,'tabela-mais.png')});
   await page.keyboard.press('Escape');assert.equal(await menu.isHidden(),true);

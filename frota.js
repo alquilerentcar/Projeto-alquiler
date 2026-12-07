@@ -7,7 +7,7 @@ import {requireAuth,bindLogout} from './auth-guard.js';
 import {openVehicleHistory} from './frota-km.js?v=20261206-linha';
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {openKmConference} from './frota-km-conferencia.mjs?v=20261204';
-import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';
+import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';import {openTrocas} from './frota-trocas.mjs?v=20261207';
 import {money,localDate,fleetStatus,totals} from './frota-core.mjs';
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3');
 await requireAuth(db);bindLogout(db);
@@ -98,7 +98,7 @@ function timeline(car){openVehicleHistory(db,company,car,state,legacy);}
 for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>document.getElementById(button.dataset.close).close();
 $('#fleet-finance-details').ontoggle=()=>{if($('#fleet-finance-details').open)dues().catch(e=>notify(e.message));};
 function kmConferenceRows(){const cars=state.carros.filter(c=>c.empresa_id===company.id||state.periodos.some(p=>p.carro_id===c.id&&!p.fim)||state.levantamento?.some(r=>r.carro_id===c.id));return cars.sort((a,b)=>a.placa.localeCompare(b.placa)).map(car=>{const p=state.periodos.find(p=>p.carro_id===car.id&&!p.fim),old=legacy.find(r=>r.carro_id===car.id&&r.status==='Ativa'),o=state.levantamento?.find(o=>o.carro_id===car.id||o.placa===car.placa),reading=vehicleMileage(car,state.readings||[],state.levantamento||[]);return {id:car.id,placa:car.placa,modelo:car.modelo,quem:p?.cliente_id?clientName(p.cliente_id):old?clientName(old.cliente_id):o?.cliente_id?clientName(o.cliente_id):o?.responsavel||'',km:reading.km==null?null:Number(reading.km),data:reading.date};});}
-$('#fleet-tracker-km-open').onclick=()=>openTrackerKm(kmConferenceRows());
+$('#fleet-tracker-km-open').onclick=()=>openTrackerKm(kmConferenceRows());$('#fleet-trocas-open').onclick=()=>openTrocas(db,company,kmConferenceRows());
 $('#fleet-km-conference-open').onclick=()=>openKmConference(db,company,kmConferenceRows(),(ok,falha)=>{notify(ok+' KM conferido(s) salvos'+(falha?', '+falha+' com problema':'')+'.');load();});
 $('#fleet-new').onclick=()=>open('iniciar');$('#fleet-refresh').onclick=load;$('#fleet-search').oninput=render;$('#fleet-filter').onchange=render;$('#fleet-date').onchange=()=>dues().catch(e=>notify(e.message));await load();
 

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const stubAuth=`export async function requireAuth(){window.alquilerContext={company:{id:'e',nome:'ALQUILER'}};}export function bindLogout(){}`;
 const stubSupabase=`export function createClient(){
  const q=rows=>{const o={select(){return o},eq(){return o},then(r){r({data:rows,error:null})}};return o;};
- return {from:()=>q([{id:'k1',nome_completo:'ANA MARIA'}]),rpc:async()=>({data:{carros:[
+ return {from:()=>q([{id:'k1',nome_completo:'ANA MARIA'}]),rpc:async(n,a)=>a?.p_empresa!=='e'?{data:null,error:{message:'Could not find the function public.frota_painel without parameters'}}:({data:{carros:[
   {id:'c1',empresa_id:'e',placa:'QZA1B23',modelo:'TERA',situacao:'Locado'},{id:'c2',empresa_id:'e',placa:'ABC1D23',modelo:'GOL',situacao:'Locado'},
   {id:'c3',empresa_id:'e',placa:'MAN0T00',modelo:'ONIX',situacao:'Manutenção'},{id:'c4',empresa_id:'e',placa:'PAT1O00',modelo:'ARGO',situacao:'Disponível'},
   {id:'c5',empresa_id:'e',placa:'SEM0R00',modelo:'MOBI',situacao:'Disponível'}],

@@ -41,13 +41,28 @@ const trajeto={km:42.1,distancia:'42.1 km',tempo_andando:'1h 30min',tempo_parado
   await page.waitForTimeout(1500);await page.screenshot({path:path.join(root,'tests','prints','rastreadores-lista.png')});
   // Detalhe e trajeto
   await page.locator('.trk-item[data-placa="QZA1B23"]').click();const det=page.locator('#trk-detalhe');await det.waitFor();
+  assert.equal(await page.locator('.trk-marcador').count(),1,'só o carro escolhido no mapa');
   assert.match(await det.innerText(),/QZA1B23 · TERA[\s\S]*Parado há\s*14h20[\s\S]*Ignição\s*Desligada[\s\S]*5\.010 km/i);
   assert.equal(await det.getByRole('link',{name:'Abrir no Google Maps'}).getAttribute('href'),'https://www.google.com/maps?q=-3.0901,-60.0201');
   await det.getByRole('button',{name:'Ver trajeto'}).click();await det.getByText('Rodou 42.1 km').waitFor();
   assert.match(pedidos.at(-1),/veiculo=1&de=\d{4}-\d{2}-\d{2}(%20|\+)00%3A00&ate=/);
   assert.match(await det.innerText(),/Paradas \(1\)[\s\S]*07:40 · 55min/);
   assert.ok(await page.locator('.trk-mapa path.leaflet-interactive').count()>=1,'linha do trajeto no mapa');
+  // Com o trajeto: só o trajeto e o carro da reprodução no mapa.
+  assert.equal(await page.locator('.trk-marcador:not(.trk-carro-anim)').count(),0,'outros carros somem');
+  assert.equal(await page.locator('.trk-carro-anim').count(),1);
+  const player=det.locator('.trk-player');assert.match(await player.innerText(),/Reproduzir/);
+  const posCarro=()=>page.locator('.trk-carro-anim').evaluate(e=>e.parentElement.style.transform);
+  const antes=await posCarro();await player.locator('select').selectOption('12');await player.getByRole('button',{name:/Reproduzir/}).click();
+  await page.waitForTimeout(2500);assert.notEqual(await posCarro(),antes,'o carro anda na reprodução');assert.match(await player.innerText(),/Pausar/);
+  assert.match(await player.locator('.trk-player-info').innerText(),/06-12-2026 07:\d\d/);
+  await page.screenshot({path:path.join(root,'tests','prints','rastreadores-reproducao.png')});
+  await player.getByRole('button',{name:/Pausar/}).click();assert.match(await player.innerText(),/Continuar/);
+  await player.locator('input[type=range]').evaluate(i=>{i.value=String(i.max);i.dispatchEvent(new Event('input'));});
+  assert.match(await player.locator('.trk-player-info').innerText(),/08:40/,'barra leva ao fim');
+  await page.waitForTimeout(800);assert.match(await player.innerText(),/Continuar/,'pausado continua parado');
   await page.waitForTimeout(1500);await page.screenshot({path:path.join(root,'tests','prints','rastreadores-trajeto.png'),fullPage:true});
+  await det.getByRole('button',{name:'← Ver todos os carros'}).click();assert.equal(await page.locator('.trk-marcador').count(),4,'volta todos');assert.equal(await page.locator('.trk-carro-anim').count(),0);
   assert.deepEqual(erros,[]);console.log('browser ok: aba Rastreadores (lista, alertas, mapa, trajeto)');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

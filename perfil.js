@@ -15,3 +15,19 @@ else {
   catch(error){message.textContent=error.message;button.disabled=false;form.elements.current.value='';}
  };
 }
+
+// Empresa padrão ao entrar (só para quem tem mais de uma empresa).
+if((c.companies||[]).length>1){
+ const {lerPadrao,salvarPadrao}=await import('./empresa-padrao.mjs?v=20261207');
+ const el=(t,txt,cls)=>{const n=document.createElement(t);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;};
+ const painel=el('section',null,'panel account-panel');painel.id='empresa-padrao';
+ painel.append(el('h2','Empresa padrão ao entrar'),el('p','Depois do login você entra direto nesta empresa. Dá para trocar a qualquer momento em Empresas e módulos.'));
+ const sel=el('select');sel.id='empresa-padrao-select';sel.setAttribute('aria-label','Empresa padrão');sel.append(new Option('Nenhuma: escolher a cada login',''));
+ for(const e of c.companies)sel.append(new Option(e.nome_fantasia,e.id));
+ const msg=el('p','','');msg.setAttribute('role','status');
+ painel.append(sel,msg);document.querySelector('.account-grid')?.prepend(painel);
+ sel.value=await lerPadrao(db)||'';
+ sel.onchange=async()=>{sel.disabled=true;msg.textContent='Salvando…';
+  try{await salvarPadrao(db,sel.value||null);msg.textContent=sel.value?`Pronto: no próximo login você entra direto em ${sel.selectedOptions[0].text}.`:'Pronto: no próximo login você escolhe a empresa.';}
+  catch(e){msg.textContent=e.message;}finally{sel.disabled=false;}};
+}

@@ -48,7 +48,7 @@ async function abrir(){
 // CPF: só alerta quando os dígitos não batem; o envio continua liberado.
 const avisoCpf=document.createElement('small');avisoCpf.className='cp-alerta-cpf';avisoCpf.setAttribute('role','status');avisoCpf.style.cssText='display:block;color:#b42318;font-weight:600;margin-top:4px';form.elements.cpf.after(avisoCpf);
 form.elements.cpf.addEventListener('blur',e=>{e.target.value=formatCpf(e.target.value);const d=onlyDigits(e.target.value);avisoCpf.textContent=d.length===11&&!validCpf(d)?'CPF inválido: confira os números. Se estiver certo, pode enviar assim mesmo.':'';});
-for(const n of ['contato_1_numero','contato_2_numero','contato_3_numero'])form.elements[n].addEventListener('blur',e=>{if(e.target.value)e.target.value=formatPhone(e.target.value);});
+for(const n of ['contato_1_numero','contato_2_numero','contato_3_numero','contato_4_numero'])form.elements[n].addEventListener('blur',e=>{if(e.target.value)e.target.value=formatPhone(e.target.value);});
 form.elements.uf.addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'');});
 form.elements.cep.addEventListener('blur',async e=>{const cep=onlyDigits(e.target.value);if(cep.length!==8)return;e.target.value=cep.replace(/(\d{5})(\d{3})/,'$1-$2');
  try{const r=await fetch('https://viacep.com.br/ws/'+cep+'/json/',{signal:AbortSignal.timeout(6000)});const j=await r.json();if(j.erro)return;
@@ -84,7 +84,7 @@ function conferir(d){const f=form.elements;form.querySelectorAll('.cp-invalido')
  if(d.cpf.length!==11)return falha('cpf','O CPF tem 11 números.');
  if(!validPhone(d.contato_1_numero))return falha('contato_1_numero','Confira o telefone com DDD.');
  if(d.email&&!validEmail(d.email))return falha('email','Confira o e-mail.');
- for(const n of ['contato_2_numero','contato_3_numero'])if(d[n]&&!validPhone(d[n]))return falha(n,'Confira o telefone do contato de referência.');
+ for(const n of ['contato_2_numero','contato_3_numero','contato_4_numero'])if(d[n]&&!validPhone(d[n]))return falha(n,'Confira o telefone do contato de referência.');
  if(d.cep&&d.cep.length!==8)return falha('cep','O CEP tem 8 números.');
  if(!enviados.cnh)return falha('arq_cnh','Anexe a foto da CNH.');
  if(DOCS.some(([doc])=>form.elements['arq_'+doc].files[0]&&!enviados[doc]))return 'Espere os documentos terminarem de enviar.';
@@ -96,7 +96,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();erro.textContent='';
  const d={nome_completo:upperName(v('nome_completo')),cpf:onlyDigits(v('cpf')),data_nascimento:v('data_nascimento'),rg:v('rg'),cnh:onlyDigits(v('cnh')),estado_civil:v('estado_civil'),profissao:v('profissao'),
   nacionalidade:v('nacionalidade'),contato_1_numero:normalizePhone(v('contato_1_numero')),contato_1_responsavel:upperName(v('nome_completo')),email:v('email').toLowerCase(),nome_mae:upperName(v('nome_mae')),nome_pai:upperName(v('nome_pai')),
   cep:onlyDigits(v('cep')),endereco:v('endereco'),numero:v('numero'),complemento:v('complemento'),bairro:v('bairro'),cidade:v('cidade'),uf:v('uf').toUpperCase(),
-  contato_2_responsavel:upperName(v('contato_2_responsavel')),contato_2_numero:normalizePhone(v('contato_2_numero')),contato_3_responsavel:upperName(v('contato_3_responsavel')),contato_3_numero:normalizePhone(v('contato_3_numero'))};
+  contato_2_responsavel:upperName(v('contato_2_responsavel')),contato_2_numero:normalizePhone(v('contato_2_numero')),contato_3_responsavel:upperName(v('contato_3_responsavel')),contato_3_numero:normalizePhone(v('contato_3_numero')),contato_4_responsavel:upperName(v('contato_4_responsavel')),contato_4_numero:normalizePhone(v('contato_4_numero'))};
  const problema=conferir(d);if(problema){erro.textContent=problema;return;}
  botao.disabled=true;botao.textContent='Enviando…';
  try{const {error}=await db.rpc('cadastro_publico_enviar',{p_token:token,p_dados:d,p_arquivos:enviados});if(error)throw error;

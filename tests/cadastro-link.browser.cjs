@@ -48,6 +48,8 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
   await f('cpf').fill('1234567');await page.locator('button[type=submit]').click();assert.match(await page.locator('#cp-erro').innerText(),/CPF tem 11/);await f('cpf').fill('529.982.247-25');await f('cpf').blur();assert.equal(await page.locator('.cp-alerta-cpf').innerText(),'','alerta some com CPF certo');
   await f('cep').fill('69057000');await f('cep').blur();await page.waitForFunction(()=>document.querySelector('[name=cidade]').value==='Manaus');assert.equal(await f('endereco').inputValue(),'Rua das Flores');
   await f('numero').fill('120');await f('email').fill('Joao@Exemplo.com');
+  // Terceiro contato de emergência.
+  await f('contato_4_responsavel').fill('maria souza');await f('contato_4_numero').fill('92988887777');await f('contato_4_numero').blur();
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
   await f('arq_cnh').setInputFiles({name:'cnh.png',mimeType:'image/png',buffer:png});await page.getByText('✓ CNH recebida').waitFor();
   // PDF vindo do celular sem tipo (vazio): reconhece pelo conteúdo e sobe como PDF.
@@ -58,7 +60,7 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
   assert.equal(up.b,'cadastro-convites');assert.match(up.p,new RegExp('^'+ID+'/cnh/[0-9a-f-]{36}\\.png$'));
   assert.equal(env.a.p_token,TOKEN);const upPdf=ch.find(c=>c.n==='upload'&&c.p.includes('/comprovante/'));assert.equal(upPdf.tipo,'application/pdf');assert.match(upPdf.p,/\.pdf$/);
   assert.deepEqual(env.a.p_arquivos,{cnh:up.p,comprovante:upPdf.p});
-  assert.equal(env.a.p_dados.nome_completo,'JOÃO VICTOR CUNHA');assert.equal(env.a.p_dados.cpf,'52998224725');assert.equal(env.a.p_dados.email,'joao@exemplo.com');assert.equal(env.a.p_dados.cidade,'Manaus');
+  assert.equal(env.a.p_dados.nome_completo,'JOÃO VICTOR CUNHA');assert.equal(env.a.p_dados.cpf,'52998224725');assert.equal(env.a.p_dados.email,'joao@exemplo.com');assert.equal(env.a.p_dados.cidade,'Manaus');assert.equal(env.a.p_dados.contato_4_responsavel,'MARIA SOUZA');assert.match(env.a.p_dados.contato_4_numero,/92988887777$/);
   await page.screenshot({path:path.join(qa,'cadastro-publico-enviado.png')});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'sem rolagem lateral no celular');assert.deepEqual(page.erros,[]);
   // ===== Empresa: gerar link e ver o que chegou =====

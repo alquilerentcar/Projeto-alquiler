@@ -20,6 +20,12 @@ let convite=null;const enviados={};
 function mostrarAviso(icone,titulo,texto){form.hidden=true;$('#cp-sub').textContent='';aviso.hidden=false;aviso.className='cp-cartao cp-ok';aviso.replaceChildren();
  const i=document.createElement('div');i.className='cp-icone';const ICONES={'✅':'M20 6 9 17l-5-5','⚠️':'M12 3 2 20h20L12 3zM12 10v4M12 17h.01','🔗':'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1','⏰':'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z','⏳':'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9'};const d=ICONES[icone];if(d){i.innerHTML='<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';}else i.textContent=icone;const h=document.createElement('h2');h.textContent=titulo;const p=document.createElement('p');p.textContent=texto;aviso.append(i,h,p);}
 
+// Depois de enviar: botão que abre o WhatsApp da locadora com "Já finalizei meu cadastro" e o nome informado.
+export function linkAviso(numero,nome){const txt='Olá! Já finalizei meu cadastro. Nome: '+String(nome||'').trim();let n=String(numero||'').replace(/[^0-9]/g,'');if(n&&n.length<=11)n='55'+n;
+ return 'https://wa.me/'+(n||'')+'?text='+encodeURIComponent(txt);}
+function avisarWhatsapp(nome){const a=document.createElement('a');a.className='cp-botao cp-whatsapp';a.href=linkAviso(convite?.whatsapp,nome);a.target='_blank';a.rel='noopener';
+ a.textContent='Avisar no WhatsApp que finalizei';aviso.append(a);}
+
 async function abrir(){
  if(codigoFixo&&!token){
   if(!/^[0-9a-f]{20}$/.test(codigoFixo))return mostrarAviso('🔗','Link incompleto','Abra o link exatamente como a locadora enviou.');
@@ -100,7 +106,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();erro.textContent='';
  const problema=conferir(d);if(problema){erro.textContent=problema;return;}
  botao.disabled=true;botao.textContent='Enviando…';
  try{const {error}=await db.rpc('cadastro_publico_enviar',{p_token:token,p_dados:d,p_arquivos:enviados});if(error)throw error;
-  mostrarAviso('✅','Cadastro enviado!','Obrigado. A locadora vai conferir seus dados e falar com você.');window.scrollTo(0,0);}
+  mostrarAviso('✅','Cadastro enviado!','Obrigado. Agora avise a locadora pelo WhatsApp, a mensagem já vai pronta.');avisarWhatsapp(d.nome_completo);window.scrollTo(0,0);}
  catch(err){erro.textContent=err?.message||'Não foi possível enviar. Tente de novo.';}
  finally{botao.disabled=false;botao.textContent='Enviar cadastro';}});
 

@@ -5,7 +5,7 @@ const qa=path.join(root,'tmp','qa');fs.mkdirSync(qa,{recursive:true});
 const TOKEN='a'.repeat(64),FIXO='0123456789abcdef0123',FIXO2='fedcba98765432100000',ID='11111111-1111-4111-8111-111111111111';
 const supaMock=`export function createClient(){const w=window;w.chamadas=w.chamadas||[];return {
  rpc:async(n,a)=>{w.chamadas.push({n,a});
-  if(n==='cadastro_publico_abrir')return {data:a.p_token==='${TOKEN}'?{situacao:'aberto',id:'${ID}',empresa:'ALQUILER RENT A CAR',nome:'JOÃO VICTOR'}:{situacao:'invalido'},error:null};
+  if(n==='cadastro_publico_abrir')return {data:a.p_token==='${TOKEN}'?{situacao:'aberto',id:'${ID}',empresa:'ALQUILER RENT A CAR',nome:'JOÃO VICTOR',whatsapp:'92981112222'}:{situacao:'invalido'},error:null};
   if(n==='cadastro_link_abrir')return {data:a.p_codigo==='${FIXO}'?{situacao:'aberto',token:'${TOKEN}',id:'${ID}',empresa:'ALQUILER RENT A CAR'}:{situacao:'invalido'},error:null};
   if(n==='cadastro_link_fixo')return {data:{id:'l1',codigo:'${FIXO}',cadastros:3},error:null};
   if(n==='cadastro_link_trocar')return {data:{id:'l2',codigo:'${FIXO2}',cadastros:0},error:null};
@@ -56,6 +56,8 @@ const supaMock=`export function createClient(){const w=window;w.chamadas=w.chama
   await f('arq_comprovante').setInputFiles({name:'comprovante',mimeType:'',buffer:Buffer.from('%PDF-1.4 teste')});await page.getByText('✓ Comprovante de residência recebida').waitFor();
   await f('arq_rg').setInputFiles({name:'rg.txt',mimeType:'text/plain',buffer:Buffer.from('oi')});await page.getByText('Use foto (JPG, PNG) ou PDF.').waitFor();
   await page.locator('button[type=submit]').click();await page.getByText('Cadastro enviado!').waitFor();
+  // Aviso pelo WhatsApp com o nome informado.
+  const aviso=await page.locator('a.cp-whatsapp').getAttribute('href');assert.equal(aviso,'https://wa.me/5592981112222?text='+encodeURIComponent('Olá! Já finalizei meu cadastro. Nome: JOÃO VICTOR CUNHA'));
   const ch=await page.evaluate(()=>window.chamadas);const up=ch.find(c=>c.n==='upload'),env=ch.find(c=>c.n==='cadastro_publico_enviar');
   assert.equal(up.b,'cadastro-convites');assert.match(up.p,new RegExp('^'+ID+'/cnh/[0-9a-f-]{36}\\.png$'));
   assert.equal(env.a.p_token,TOKEN);const upPdf=ch.find(c=>c.n==='upload'&&c.p.includes('/comprovante/'));assert.equal(upPdf.tipo,'application/pdf');assert.match(upPdf.p,/\.pdf$/);

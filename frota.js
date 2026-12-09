@@ -7,7 +7,7 @@ import {requireAuth,bindLogout} from './auth-guard.js';
 import {openVehicleHistory} from './frota-km.js?v=20261206-linha';
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {openKmConference} from './frota-km-conferencia.mjs?v=20261204';
-import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';import {openTrocas} from './frota-trocas.mjs?v=20261207';
+import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';import {openTrocas} from './frota-trocas.mjs?v=20261209-base';
 import {money,localDate,fleetStatus,totals} from './frota-core.mjs';
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3');
 await requireAuth(db);bindLogout(db);

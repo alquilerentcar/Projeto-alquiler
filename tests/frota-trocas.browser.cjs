@@ -6,7 +6,7 @@ const stubSupabase=`export function createClient(){const t={
  frota_km:[{carro_id:'c1',km:10350,leitura_em:'2026-12-01T12:00:00Z'}],frota_levantamento:[]};
  const q=rows=>{const o={select(){return o},eq(){return o},in(){return o},order(){return o},range(){return Promise.resolve({data:rows,error:null})},then(r){r({data:rows,error:null})}};return o;};
  const trocas=window.__trocas=[];window.__chamadas=[];
- return {from:n=>q(t[n]||[]),rpc:async(n,a)=>{window.__chamadas.push([n,a]);if(n==='frota_trocas_listar')return {data:trocas.slice(),error:null};if(n==='frota_troca_registrar'){for(const i of a.p_itens)trocas.push({id:'t'+trocas.length,carro_id:a.p_carro,item:i.item,feita_em:a.p_feita_em,km:a.p_km,km_rastreador:a.p_km_rastreador,intervalo_km:i.intervalo_km,placa:'AAA1A11',modelo:'ONIX'});return {data:a.p_itens.length,error:null};}return n==='frota_painel'?{data:{carros:[
+ return {from:n=>q(t[n]||[]),rpc:async(n,a)=>{window.__chamadas.push([n,a]);if(n==='frota_trocas_listar')return {data:trocas.slice(),error:null};if(n==='frota_troca_definir_base'){let k=0;for(const t of trocas)if(t.carro_id===a.p_carro&&t.feita_em===a.p_feita_em&&t.km_rastreador==null){t.km_rastreador=a.p_km_rastreador;k++;}return {data:k,error:null};}if(n==='frota_troca_registrar'){for(const i of a.p_itens)trocas.push({id:'t'+trocas.length,carro_id:a.p_carro,item:i.item,feita_em:a.p_feita_em,km:a.p_km,km_rastreador:a.p_km_rastreador,intervalo_km:i.intervalo_km,placa:'AAA1A11',modelo:'ONIX'});return {data:a.p_itens.length,error:null};}return n==='frota_painel'?{data:{carros:[
   {id:'c1',empresa_id:'e',placa:'AAA1A11',modelo:'ONIX',situacao:'Locado',proprietario_nome:'ALQUILER',valor_diaria:145},
   {id:'c2',empresa_id:'e',placa:'BBB2B22',modelo:'HB20',situacao:'Disponível',proprietario_nome:'ALQUILER',valor_diaria:150},
   {id:'c3',empresa_id:'e',placa:'CCC3C33',modelo:'ARGO',situacao:'Manutenção',observacoes:'Troca de embreagem',proprietario_nome:'PF'}],
@@ -46,6 +46,16 @@ const stubSupabase=`export function createClient(){const t={
   assert.match(linhas[1],/Filtro de óleo[\s\S]*Faltam 5\.300 km/);assert.match(linhas[2],/Pastilha de freio[\s\S]*Faltam 20\.300 km/);
   assert.equal(await dlg.locator('.trc-selo.perto').count(),1);
   await page.screenshot({path:path.join(root,'tests','prints','frota-trocas.png')});
+  // Troca lançada 2 dias depois (sem base do rastreador): a tela pede à Strategia o que o carro rodou desde então e grava a base.
+  const quando=new Date(Date.now()-2*86400e3).toISOString();let pedido=null;
+  await page.route(/\/api\/rastreadores\?veiculo=/,r=>{pedido=new URL(r.request().url()).searchParams;r.fulfill({contentType:'application/json',body:JSON.stringify({ativo:true,trajeto:{km:700,pontos:[]}})});});
+  await page.evaluate(q=>window.__trocas.push({id:'velha',carro_id:'c1',item:'Filtro de ar',feita_em:q,km:16000,km_rastreador:null,intervalo_km:10000,placa:'AAA1A11',modelo:'ONIX'}),quando);
+  await dlg.getByRole('button',{name:'Fechar'}).click();await page.locator('#fleet-trocas-open').click();
+  await dlg.locator('.trc-tabela tr',{hasText:'Filtro de ar'}).waitFor();
+  const base=await page.evaluate(()=>window.__chamadas.find(c=>c[0]==='frota_troca_definir_base')?.[1]);
+  assert.equal(base.p_km_rastreador,15020,'base = 15.720 agora − 700 rodados');assert.equal(base.p_carro,'c1');
+  assert.equal(pedido.get('veiculo'),'1');assert.match(pedido.get('de'),/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  assert.match(await dlg.locator('.trc-tabela tr',{hasText:'Filtro de ar'}).innerText(),/700 km[\s\S]*agora ≈ 16\.700 km · rastreador/);
   assert.deepEqual(erros,[]);console.log('browser ok: Trocas por KM (registro, base do rastreador, quanto falta)');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

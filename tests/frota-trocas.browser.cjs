@@ -5,7 +5,7 @@ const stubSupabase=`export function createClient(){const t={
  locacoes:[],clientes:[{id:'cli1',nome_completo:'ANA MARIA',contato_1_numero:'92999990000',situacao:'Ativo'}],
  frota_km:[{carro_id:'c1',km:10350,leitura_em:'2026-12-01T12:00:00Z'}],frota_levantamento:[]};
  const q=rows=>{const o={select(){return o},eq(){return o},in(){return o},order(){return o},range(){return Promise.resolve({data:rows,error:null})},then(r){r({data:rows,error:null})}};return o;};
- const trocas=window.__trocas=[];window.__chamadas=[];
+ const trocas=window.__trocas=(window.__seed||[]);window.__chamadas=[];
  return {from:n=>q(t[n]||[]),rpc:async(n,a)=>{window.__chamadas.push([n,a]);if(n==='frota_trocas_listar')return {data:trocas.slice(),error:null};if(n==='frota_troca_definir_base'){let k=0;for(const t of trocas)if(t.carro_id===a.p_carro&&t.feita_em===a.p_feita_em&&t.km_rastreador==null){t.km_rastreador=a.p_km_rastreador;k++;}return {data:k,error:null};}if(n==='frota_troca_registrar'){for(const i of a.p_itens)trocas.push({id:'t'+trocas.length,carro_id:a.p_carro,item:i.item,feita_em:a.p_feita_em,km:a.p_km,km_rastreador:a.p_km_rastreador,intervalo_km:i.intervalo_km,placa:'AAA1A11',modelo:'ONIX'});return {data:a.p_itens.length,error:null};}return n==='frota_painel'?{data:{carros:[
   {id:'c1',empresa_id:'e',placa:'AAA1A11',modelo:'ONIX',situacao:'Locado',proprietario_nome:'ALQUILER',valor_diaria:145},
   {id:'c2',empresa_id:'e',placa:'BBB2B22',modelo:'HB20',situacao:'Disponível',proprietario_nome:'ALQUILER',valor_diaria:150},
@@ -56,6 +56,19 @@ const stubSupabase=`export function createClient(){const t={
   assert.equal(base.p_km_rastreador,15020,'base = 15.720 agora − 700 rodados');assert.equal(base.p_carro,'c1');
   assert.equal(pedido.get('veiculo'),'1');assert.match(pedido.get('de'),/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   assert.match(await dlg.locator('.trc-tabela tr',{hasText:'Filtro de ar'}).innerText(),/700 km[\s\S]*agora ≈ 16\.700 km · rastreador/);
+  // Minha frota: KM atual = KM da última troca + o que o rastreador contou desde então (rastreador agora 15.720; base 11.020; painel 12.500).
+  const p2=await browser.newPage({viewport:{width:1400,height:900}});p2.on('pageerror',e=>erros.push(e.message));
+  await p2.addInitScript(()=>{window.__seed=[{id:'s1',carro_id:'c1',item:'Óleo do motor',feita_em:new Date(Date.now()+3600e3).toISOString(),km:12500,km_rastreador:11020,intervalo_km:5000,placa:'AAA1A11',modelo:'ONIX'}];});
+  await p2.route('https://esm.sh/**',r=>r.fulfill({contentType:'text/javascript',body:stubSupabase}));
+  await p2.route('https://qa.test/**',r=>{const f=new URL(r.request().url()).pathname.slice(1)||'frota.html';
+   if(f==='frota.html')return r.fulfill({contentType:'text/html',body:fs.readFileSync(root+'/frota.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,s=>s.includes('frota.js')?s:'')});
+   if(f==='auth-guard.js')return r.fulfill({contentType:'text/javascript',body:stubAuth});
+   if(f==='api/rastreadores')return r.fulfill({contentType:'application/json',body:JSON.stringify(rast)});
+   const file=path.join(root,f);if(fs.existsSync(file))return r.fulfill({contentType:f.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync(file)});
+   return r.fulfill({status:404,body:''});});
+  await p2.goto('https://qa.test/frota.html');
+  await p2.locator('#fleet-grid tbody tr',{hasText:'AAA1A11'}).getByText('17.200 km (rastreador)').waitFor();
+  await p2.close();
   assert.deepEqual(erros,[]);console.log('browser ok: Trocas por KM (registro, base do rastreador, quanto falta)');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

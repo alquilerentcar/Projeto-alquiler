@@ -14,7 +14,7 @@ const SETE_DIAS=7*86400e3;
 export async function baseNaHora(v,feita,trajetoKm,agora=new Date()){
  const atual=kmDoRastreador(v);const idade=agora-feita;if(atual==null||!v?.id||!(idade>0)||idade>SETE_DIAS)return null;
  try{const rodou=await trajetoKm(v.id,paraStrategia(feita),paraStrategia(agora));if(rodou==null||!Number.isFinite(Number(rodou))||Number(rodou)<0)return null;return Math.max(0,Math.round((atual-Number(rodou))*10)/10);}catch{return null;}}
-const trajetoPadrao=(id,de,ate)=>fetch(`/api/rastreadores?veiculo=${encodeURIComponent(id)}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`).then(r=>r.ok?r.json():null).then(j=>j?.trajeto?.km??null);
+export const trajetoPadrao=(id,de,ate)=>fetch(`/api/rastreadores?veiculo=${encodeURIComponent(id)}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`).then(r=>r.ok?r.json():null).then(j=>j?.trajeto?.km??null);
 export function kmDoRastreador(v){const n=v?.sensor?.km??v?.total_distance;return n==null||!Number.isFinite(Number(n))?null:Number(n);}
 
 // Para cada troca: km de agora, rodado desde a troca, próxima e quanto falta. situacao: vencida | perto | ok.

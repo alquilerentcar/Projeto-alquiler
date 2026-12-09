@@ -7,7 +7,7 @@ import {requireAuth,bindLogout} from './auth-guard.js';
 import {openVehicleHistory} from './frota-km.js?v=20261206-linha';
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {openKmConference} from './frota-km-conferencia.mjs?v=20261204';
-import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';import {openTrocas} from './frota-trocas.mjs?v=20261209-base';
+import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';import {openTrocas,baseNaHora,kmDoRastreador,trajetoPadrao} from './frota-trocas.mjs?v=20261209-km';import {juntarPorPlaca} from './frota-rastreador.mjs?v=20261206';
 import {money,localDate,fleetStatus,totals} from './frota-core.mjs';
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3');
 await requireAuth(db);bindLogout(db);
@@ -43,7 +43,7 @@ const fleetGrid=tabelaPadrao({id:'frota-ocupacoes',arquivo:'frota-e-ocupacoes',v
  {k:'situacao',t:'Situação',valor:r=>r.status,classe:r=>r.status==='Disponível'?'tp-verde':['Manutenção','Revisão','Indisponível'].includes(r.status)?'tp-laranja':''},
  {k:'locatario',t:'Locatário atual',valor:r=>r.name||'Sem locatário atual'},
  {k:'contato',t:'Contato',valor:r=>r.contact||''},
- {k:'km',t:'KM atual',num:true,valor:r=>r.reading.km==null?'Não informado':Number(r.reading.km).toLocaleString('pt-BR')+' km',ordem:r=>r.reading.km==null?null:Number(r.reading.km)},
+ {k:'km',t:'KM atual',num:true,valor:r=>r.reading.km==null?'Não informado':Number(r.reading.km).toLocaleString('pt-BR')+' km'+(r.reading.fonte==='rastreador'?' (rastreador)':''),ordem:r=>r.reading.km==null?null:Number(r.reading.km)},
  {k:'km_data',t:'Data do KM',valor:r=>kmDate(r.reading.date),ordem:r=>r.reading.date?Date.parse(r.reading.date):null},
  {k:'diaria',t:'Diária',num:true,valor:r=>r.daily==null?'A informar':money(r.daily),ordem:r=>r.daily==null?null:Number(r.daily)},
  {k:'pendencias',t:'Pendências',valor:r=>r.pending.join(' · '),classe:r=>r.pending.length?'tp-laranja':''},
@@ -54,8 +54,21 @@ $('#fleet-grid').append(fleetGrid.el);
 $('#fleet-date').value=localDate();$('#fleet-search').value=new URLSearchParams(location.search).get('placa')||'';
 async function load(){const generation=++loadGeneration;$('#fleet-error').textContent='';$('#fleet-new').disabled=true;try{
  const [panel,old,people,km]=await Promise.all([rpc('frota_painel',{}),db.from('locacoes').select('id,carro_id,cliente_id,data_inicio,data_fim,valor_diaria,status').eq('empresa_id',company.id).in('status',['Ativa','Encerrada']),loadClients(),db.from('frota_km').select('carro_id,km,leitura_em').eq('empresa_id',company.id)]);
- if(old.error)throw new Error(old.error.message);if(generation!==loadGeneration)return;state={...panel,readings:km.data||[],clientes:people};legacy=old.data||[];const occupationResult=await db.from('frota_levantamento').select('*').eq('empresa_id',company.id).eq('ativo',true);if(occupationResult.error)throw new Error('Não foi possível consultar as ocupações informadas. Aplique importar-ocupacoes-atuais.sql se ainda não estiver ativo.');if(generation!==loadGeneration)return;state.levantamento=occupationResult.data||[];render();if($('#fleet-finance-details').open)await dues();$('#fleet-new').disabled=false;
+ if(old.error)throw new Error(old.error.message);if(generation!==loadGeneration)return;state={...panel,readings:km.data||[],clientes:people};legacy=old.data||[];const occupationResult=await db.from('frota_levantamento').select('*').eq('empresa_id',company.id).eq('ativo',true);if(occupationResult.error)throw new Error('Não foi possível consultar as ocupações informadas. Aplique importar-ocupacoes-atuais.sql se ainda não estiver ativo.');if(generation!==loadGeneration)return;state.levantamento=occupationResult.data||[];render();kmPeloRastreador(generation);if($('#fleet-finance-details').open)await dues();$('#fleet-new').disabled=false;
  }catch(e){$('#fleet-error').textContent=e.message;$('#fleet-dues').replaceChildren();fleetGrid.definir([]);$('#fleet-money').replaceChildren();}}
+// KM atual pelo rastreador: última troca com a base do rastreador (KM do painel e KM do rastreador naquela hora)
+// + o que o rastreador contou desde então. Troca lançada com atraso (até 7 dias) sem base: calcula pelo trajeto e grava.
+let kmRast=new Map();
+async function kmPeloRastreador(gen){try{
+ const [{data},r]=await Promise.all([db.rpc('frota_trocas_listar',{p_empresa:company.id}),fetch('/api/rastreadores').then(x=>x.ok?x.json():null).catch(()=>null)]);
+ if(gen!==loadGeneration||!r?.veiculos?.length||!data?.length)return;
+ const ultima=new Map();for(const t of data){const a=ultima.get(t.carro_id);if(!a||Date.parse(t.feita_em)>Date.parse(a.feita_em))ultima.set(t.carro_id,t);}
+ const {linhas}=juntarPorPlaca(state.carros.filter(c=>ultima.has(c.id)),r.veiculos);const res=new Map();
+ for(const {carro,veiculo} of linhas){const t={...ultima.get(carro.id)};const agora=kmDoRastreador(veiculo);if(agora==null)continue;
+  if(t.km_rastreador==null){const base=await baseNaHora(veiculo,new Date(t.feita_em),trajetoPadrao);if(base==null)continue;t.km_rastreador=base;
+   db.rpc('frota_troca_definir_base',{p_empresa:company.id,p_carro:carro.id,p_feita_em:t.feita_em,p_km_rastreador:base}).then(()=>{},()=>{});}
+  if(agora<Number(t.km_rastreador))continue;res.set(carro.id,{km:Math.round(Number(t.km)+agora-Number(t.km_rastreador)),date:new Date().toISOString(),base:t.feita_em});}
+ if(gen!==loadGeneration)return;kmRast=res;if(res.size)render();}catch{}}
 function render(){
  const q=$('#fleet-search').value.toLocaleLowerCase('pt-BR'),filter=$('#fleet-filter').value;const counts={};
  const cars=state.carros.filter(c=>c.empresa_id===company.id||state.periodos.some(p=>p.carro_id===c.id&&!p.fim)||state.levantamento?.some(r=>r.carro_id===c.id));
@@ -63,7 +76,7 @@ function render(){
  cars.sort((a,b)=>a.placa.localeCompare(b.placa));let shown=0;const gridRows=[];const owner=$('#fleet-owner').value,source=$('#fleet-source').value,onlyPending=$('#fleet-pending').checked;
  for(const car of cars){
   const p=state.periodos.find(p=>p.carro_id===car.id&&!p.fim),old=legacy.find(r=>r.carro_id===car.id&&r.status==='Ativa'),o=state.levantamento?.find(o=>o.carro_id===car.id||o.placa===car.placa),status=fleetStatus(car,p,old||o),name=p?.cliente_id?clientName(p.cliente_id):old?clientName(old.cliente_id):o?.cliente_id?clientName(o.cliente_id):o?.responsavel||'',origin=p?'operacao':old?'contrato':o?'levantamento':'livre';counts[status]=(counts[status]||0)+1;
-  const pending=[];if(car.pendenteCadastro)pending.push('Cadastrar veículo');if(o&&!p&&!old){if(!o.cliente_id)pending.push('Vincular locatário');if(!o.inicio)pending.push('Informar início');if(o.diaria==null)pending.push('Informar diária');}const reading=vehicleMileage(car,state.readings||[],state.levantamento||[]);if(reading.km==null)pending.push('Informar KM');
+  const pending=[];if(car.pendenteCadastro)pending.push('Cadastrar veículo');if(o&&!p&&!old){if(!o.cliente_id)pending.push('Vincular locatário');if(!o.inicio)pending.push('Informar início');if(o.diaria==null)pending.push('Informar diária');}let reading=vehicleMileage(car,state.readings||[],state.levantamento||[]);const pr=kmRast.get(car.id);if(pr&&(!reading.date||Date.parse(pr.base)>=Date.parse(reading.date)))reading={...reading,km:pr.km,date:pr.date,fonte:'rastreador'};if(reading.km==null)pending.push('Informar KM');
   if(filter&&filter!==status||owner&&owner!==car.proprietario_nome||source&&source!==origin||onlyPending&&!pending.length||!`${car.placa} ${car.modelo||''} ${name} ${car.proprietario_nome||''}`.toLocaleLowerCase('pt-BR').includes(q))continue;shown++;
   const contact=state.clientes.find(c=>c.id===(p?.cliente_id||old?.cliente_id||o?.cliente_id))?.contato_1_numero||(!o?.cliente_id?o?.contato:'');
   const daily=p?.tipo==='locacao'?p.diaria:old?old.valor_diaria:o?.diaria??car.valor_diaria;

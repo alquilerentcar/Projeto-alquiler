@@ -28,3 +28,6 @@ body.cadastro-publico{background:#f3f5f9;margin:0;min-height:100vh}
 .cp-ok h2{margin:0 0 8px;font-size:20px}
 .cp-ok p{margin:0;color:#5b6577}
 @media(max-width:560px){.cp-grade{grid-template-columns:1fr}.cp-cartao{padding:16px}}
+.cp-whatsapp{display:flex;align-items:center;justify-content:center;gap:8px;margin:18px auto 0;max-width:340px;padding:14px 18px;border-radius:12px;background:#25d366;color:#fff!important;font-weight:700;font-size:15px;text-decoration:none;box-shadow:0 8px 20px -8px rgba(37,211,102,.7)}
+.cp-whatsapp:hover{background:#1ebe5b}
+.cp-whatsapp::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z%27/%3E%3C/svg%3E") center/contain no-repeat}

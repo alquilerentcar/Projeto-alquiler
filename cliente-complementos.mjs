@@ -24,7 +24,7 @@ export async function mountExtras(db,company,clientId,host){
   let debitos=await rpc(db,'manutencao_debitos_relatorio',{p_empresa:company.id,p_cliente:clientId||null});const q=search.value.trim().toLocaleLowerCase('pt-BR');
   if(q)debitos=debitos.filter(d=>(d.cliente+' '+d.descricao).toLocaleLowerCase('pt-BR').includes(q));
   if(!debitos.length){status.textContent=q?'Nenhuma manutenção parcelada para "'+search.value.trim()+'".':'Nenhuma manutenção parcelada.';return;}
-  const hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Manaus'});const {gerarManutencaoPdf}=await import('./manutencao-pdf.mjs?v=20261207');
+  const hoje=new Date().toLocaleDateString('en-CA',{timeZone:'America/Manaus'});const {gerarManutencaoPdf}=await import('./manutencao-pdf.mjs?v=20261209-demo');
   const bytes=await gerarManutencaoPdf({db,company,debitos,hoje}),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=node('a');
   const nomes=[...new Set(debitos.map(d=>d.cliente))];a.href=url;a.download='manutencoes-'+(nomes.length===1?nomes[0]:'parceladas').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   status.textContent='Relatório gerado: '+debitos.length+' manutenção(ões).';

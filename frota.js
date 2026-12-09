@@ -53,21 +53,25 @@ const fleetGrid=tabelaPadrao({id:'frota-ocupacoes',arquivo:'frota-e-ocupacoes',v
 $('#fleet-grid').append(fleetGrid.el);
 $('#fleet-date').value=localDate();$('#fleet-search').value=new URLSearchParams(location.search).get('placa')||'';
 async function load(){const generation=++loadGeneration;$('#fleet-error').textContent='';$('#fleet-new').disabled=true;try{
- const [panel,old,people,km]=await Promise.all([rpc('frota_painel',{}),db.from('locacoes').select('id,carro_id,cliente_id,data_inicio,data_fim,valor_diaria,status').eq('empresa_id',company.id).in('status',['Ativa','Encerrada']),loadClients(),db.from('frota_km').select('carro_id,km,leitura_em').eq('empresa_id',company.id)]);
+ const [panel,old,people,km]=await Promise.all([rpc('frota_painel',{}),db.from('locacoes').select('id,carro_id,cliente_id,data_inicio,data_fim,valor_diaria,status').eq('empresa_id',company.id).in('status',['Ativa','Encerrada']),loadClients(),db.from('frota_km').select('carro_id,km,leitura_em,km_rastreador').eq('empresa_id',company.id)]);
  if(old.error)throw new Error(old.error.message);if(generation!==loadGeneration)return;state={...panel,readings:km.data||[],clientes:people};legacy=old.data||[];const occupationResult=await db.from('frota_levantamento').select('*').eq('empresa_id',company.id).eq('ativo',true);if(occupationResult.error)throw new Error('Não foi possível consultar as ocupações informadas. Aplique importar-ocupacoes-atuais.sql se ainda não estiver ativo.');if(generation!==loadGeneration)return;state.levantamento=occupationResult.data||[];render();kmPeloRastreador(generation);if($('#fleet-finance-details').open)await dues();$('#fleet-new').disabled=false;
  }catch(e){$('#fleet-error').textContent=e.message;$('#fleet-dues').replaceChildren();fleetGrid.definir([]);$('#fleet-money').replaceChildren();}}
-// KM atual pelo rastreador: última troca com a base do rastreador (KM do painel e KM do rastreador naquela hora)
-// + o que o rastreador contou desde então. Troca lançada com atraso (até 7 dias) sem base: calcula pelo trajeto e grava.
+// KM atual pelo rastreador: último KM digitado (ou da troca) + o que o rastreador contou desde então.
+// Leitura sem a base do rastreador e com até 7 dias: calcula pelo trajeto da Strategia e grava (a rotina de hora em hora também faz).
 let kmRast=new Map();
 async function kmPeloRastreador(gen){try{
- const [{data},r]=await Promise.all([db.rpc('frota_trocas_listar',{p_empresa:company.id}),fetch('/api/rastreadores').then(x=>x.ok?x.json():null).catch(()=>null)]);
- if(gen!==loadGeneration||!r?.veiculos?.length||!data?.length)return;
- const ultima=new Map();for(const t of data){const a=ultima.get(t.carro_id);if(!a||Date.parse(t.feita_em)>Date.parse(a.feita_em))ultima.set(t.carro_id,t);}
+ const r=await fetch('/api/rastreadores').then(x=>x.ok?x.json():null).catch(()=>null);
+ if(gen!==loadGeneration||!r?.veiculos?.length)return;
+ const ultima=new Map(),ancora=new Map();
+ for(const k of state.readings||[]){const t=Date.parse(k.leitura_em);if(!ultima.has(k.carro_id)||t>Date.parse(ultima.get(k.carro_id).leitura_em))ultima.set(k.carro_id,k);
+  if(k.km_rastreador!=null&&(!ancora.has(k.carro_id)||t>Date.parse(ancora.get(k.carro_id).leitura_em)))ancora.set(k.carro_id,k);}
  const {linhas}=juntarPorPlaca(state.carros.filter(c=>ultima.has(c.id)),r.veiculos);const res=new Map();
- for(const {carro,veiculo} of linhas){const t={...ultima.get(carro.id)};const agora=kmDoRastreador(veiculo);if(agora==null)continue;
-  if(t.km_rastreador==null){const base=await baseNaHora(veiculo,new Date(t.feita_em),trajetoPadrao);if(base==null)continue;t.km_rastreador=base;
-   db.rpc('frota_troca_definir_base',{p_empresa:company.id,p_carro:carro.id,p_feita_em:t.feita_em,p_km_rastreador:base}).then(()=>{},()=>{});}
-  if(agora<Number(t.km_rastreador))continue;res.set(carro.id,{km:Math.round(Number(t.km)+agora-Number(t.km_rastreador)),date:new Date().toISOString(),base:t.feita_em});}
+ for(const {carro,veiculo} of linhas){const agora=kmDoRastreador(veiculo);if(agora==null)continue;const u=ultima.get(carro.id);let a=ancora.get(carro.id);
+  if(u.km_rastreador==null){const base=await baseNaHora(veiculo,new Date(u.leitura_em),trajetoPadrao);
+   if(base!=null){a={...u,km_rastreador:base};db.rpc('frota_km_definir_base',{p_empresa:company.id,p_carro:carro.id,p_leitura:u.leitura_em,p_km_rastreador:base}).then(()=>{},()=>{});}}
+  if(!a)continue;
+  if(Date.parse(a.leitura_em)<Date.parse(u.leitura_em))continue; // KM digitado depois sem base (antigo): vale o digitado
+  if(agora<Number(a.km_rastreador))continue;res.set(carro.id,{km:Math.round(Number(a.km)+agora-Number(a.km_rastreador)),date:new Date().toISOString(),base:a.leitura_em});}
  if(gen!==loadGeneration)return;kmRast=res;if(res.size)render();}catch{}}
 function render(){
  const q=$('#fleet-search').value.toLocaleLowerCase('pt-BR'),filter=$('#fleet-filter').value;const counts={};

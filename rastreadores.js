@@ -108,7 +108,9 @@ async function trajeto(l,de,ate,resumo,botao){const v=l.veiculo;if(!de||!ate||de
 function montarPlayer(l,pontos){
  const box=el('div',null,'trk-player'),play=el('button','▶ Reproduzir','btn btn-primary'),barra=el('input'),vel=el('select'),info=el('span','','trk-player-info'),seguir=el('label',null,'trk-seguir'),chk=el('input');
  play.type='button';barra.type='range';barra.min='0';barra.max=String(Math.max(pontos.length-1,0));barra.step='any';barra.value='0';barra.setAttribute('aria-label','Posição no trajeto');
- for(const [s,t] of [['60','Lento (1 min)'],['30','Normal (30 s)'],['12','Rápido (12 s)']])vel.add(new Option(t,s));vel.value='30';vel.setAttribute('aria-label','Velocidade da reprodução');
+ for(const [s,t] of [['900','Bem devagar (15 min)'],['600','Muito lento (10 min)'],['300','Lento (5 min)'],['120','Médio (2 min)'],['60','Normal (1 min)'],['30','Rápido (30 s)'],['12','Muito rápido (12 s)']])vel.add(new Option(t,s));vel.value='300';
+ // Trocar a velocidade no meio não pula: continua do ponto onde está.
+ vel.onchange=()=>{ultimo=0;};vel.setAttribute('aria-label','Velocidade da reprodução');
  chk.type='checkbox';chk.checked=true;seguir.append(chk,document.createTextNode(' Seguir o carro'));
  box.append(play,barra,vel,seguir,info);
  const rastro=L.polyline([],{color:'#22d3ee',weight:6,opacity:.95}).addTo(camadaTrajeto);

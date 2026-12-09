@@ -7,6 +7,14 @@ const fmt=n=>Math.round(Number(n)).toLocaleString('pt-BR')+' km';
 const dataHora=v=>new Date(v).toLocaleString('pt-BR',{timeZone:'America/Manaus',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 export const ITENS=[['Óleo do motor',5000],['Filtro de óleo',10000],['Pastilha de freio',20000],['Filtro de ar',10000],['Filtro de combustível',20000]];
 export const AVISO_KM=500;
+// Data no formato da Strategia (fuso de Manaus): 'AAAA-MM-DD HH:MM'.
+export function paraStrategia(d){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Manaus',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;}
+const SETE_DIAS=7*86400e3;
+// KM que o rastreador marcava na hora da troca = KM do rastreador agora − o que o carro rodou da troca até agora (trajeto da Strategia, até 7 dias).
+export async function baseNaHora(v,feita,trajetoKm,agora=new Date()){
+ const atual=kmDoRastreador(v);const idade=agora-feita;if(atual==null||!v?.id||!(idade>0)||idade>SETE_DIAS)return null;
+ try{const rodou=await trajetoKm(v.id,paraStrategia(feita),paraStrategia(agora));if(rodou==null||!Number.isFinite(Number(rodou))||Number(rodou)<0)return null;return Math.max(0,Math.round((atual-Number(rodou))*10)/10);}catch{return null;}}
+const trajetoPadrao=(id,de,ate)=>fetch(`/api/rastreadores?veiculo=${encodeURIComponent(id)}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`).then(r=>r.ok?r.json():null).then(j=>j?.trajeto?.km??null);
 export function kmDoRastreador(v){const n=v?.sensor?.km??v?.total_distance;return n==null||!Number.isFinite(Number(n))?null:Number(n);}
 
 // Para cada troca: km de agora, rodado desde a troca, próxima e quanto falta. situacao: vencida | perto | ok.
@@ -45,7 +53,7 @@ const CSS=`.trc-dialog{width:min(1000px,calc(100vw - 28px))}
 
 function agoraLocal(){const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000);return d.toISOString().slice(0,16);}
 
-export async function openTrocas(db,company,carros,{buscar=()=>fetch('/api/rastreadores').then(r=>r.ok?r.json():{ativo:false}).catch(()=>({ativo:false})),placa=''}={}){
+export async function openTrocas(db,company,carros,{buscar=()=>fetch('/api/rastreadores').then(r=>r.ok?r.json():{ativo:false}).catch(()=>({ativo:false})),placa='',trajetoKm=trajetoPadrao}={}){
  if(!document.querySelector('style[data-trc]')){const s=el('style',CSS);s.dataset.trc='1';document.head.append(s);}
  let dialog=document.querySelector('#fleet-trocas');
  if(!dialog){dialog=el('dialog',null,'client-dialog trc-dialog');dialog.id='fleet-trocas';document.body.append(dialog);}
@@ -78,11 +86,19 @@ export async function openTrocas(db,company,carros,{buscar=()=>fetch('/api/rastr
  const lista=el('div');corpo.append(lista);
  corpo.append(el('p',`KM de agora = KM do painel na troca + o que o rastreador contou desde então. Sem rastreador, usa o último KM digitado no sistema. Fica amarelo quando faltam ${AVISO_KM} km ou menos e vermelho quando passou.`,'trc-nota'));
 
- let rast={ativo:false,veiculos:[]};
+ let rast={ativo:false,veiculos:[]},jaCompletou=false;
  async function carregar(){
   lista.replaceChildren(el('p','Carregando…','trc-nota'));
   const [{data,error},r]=await Promise.all([db.rpc('frota_trocas_listar',{p_empresa:company.id}),buscar()]);rast=r||{ativo:false};
   if(error){lista.replaceChildren(el('p',error.code==='PGRST202'?'Falta rodar sql/frota_trocas.sql no Supabase.':error.message,'trc-msg erro'));return;}
+  // Trocas antigas sem a base do rastreador (lançadas depois de 6 h): calcula pela distância rodada desde a troca e grava uma vez.
+  if(!jaCompletou&&rast.veiculos?.length){jaCompletou=true;const faltam=new Map();
+   for(const t of data||[])if(t.km_rastreador==null&&Date.now()-new Date(t.feita_em)<=SETE_DIAS)faltam.set(t.carro_id+'|'+t.feita_em,t);
+   let mudou=false;
+   for(const t of faltam.values()){const carro=carros.find(c=>c.id===t.carro_id);const v=carro&&juntarPorPlaca([carro],rast.veiculos).linhas[0]?.veiculo;
+    const base=await baseNaHora(v,new Date(t.feita_em),trajetoKm);if(base==null)continue;
+    const {data:n}=await db.rpc('frota_troca_definir_base',{p_empresa:company.id,p_carro:t.carro_id,p_feita_em:t.feita_em,p_km_rastreador:base});if(n>0)mudou=true;}
+   if(mudou)return carregar();}
   const linhas=calcular(data||[],carros,rast.veiculos||[]);
   if(!linhas.length){lista.replaceChildren(el('p','Nenhuma troca registrada ainda.','trc-nota'));return;}
   const tab=el('table',null,'trc-tabela'),th=el('thead'),trh=el('tr');for(const t of ['Carro','Item','Feita em','Já rodou','Próxima troca','Situação',''])trh.append(el('th',t));th.append(trh);
@@ -106,12 +122,12 @@ export async function openTrocas(db,company,carros,{buscar=()=>fetch('/api/rastr
   if(erro){msg.className='trc-msg erro';msg.textContent=erro;return;}
   // KM que o rastreador mostra agora: vira a base para contar dali em diante (só quando a troca é de agora).
   const feita=new Date(quando.value),recente=Math.abs(Date.now()-feita.getTime())<6*3600e3;
-  const v=juntarPorPlaca([carro],rast.veiculos||[]).linhas[0]?.veiculo;const kmRast=recente?kmDoRastreador(v):null;
+  const v=juntarPorPlaca([carro],rast.veiculos||[]).linhas[0]?.veiculo;salvar.disabled=true;msg.textContent='Buscando o KM do rastreador…';const kmRast=recente?kmDoRastreador(v):await baseNaHora(v,feita,trajetoKm);
   salvar.disabled=true;msg.textContent='Salvando…';
   const {error}=await db.rpc('frota_troca_registrar',{p_empresa:company.id,p_carro:carro.id,p_feita_em:feita.toISOString(),p_km:Number(valorKm),p_km_rastreador:kmRast,p_itens:escolhidos,p_observacoes:obs.value.trim()});
   salvar.disabled=false;
   if(error){msg.className='trc-msg erro';msg.textContent=error.code==='PGRST202'?'Falta rodar sql/frota_trocas.sql no Supabase.':error.message;return;}
-  msg.textContent=`Troca registrada: ${carro.placa} com ${fmt(valorKm)}.`+(kmRast==null?' (Sem leitura do rastreador agora: vai contar pelo KM digitado no sistema.)':'');
+  msg.textContent=`Troca registrada: ${carro.placa} com ${fmt(valorKm)}.`+(kmRast==null?' (Sem leitura do rastreador: vai contar pelo KM digitado no sistema.)':recente?'':' Base do rastreador na hora da troca: '+fmt(kmRast)+'.');
   for(const m of marcados)m.cb.checked=false;outro.value='';km.value='';obs.value='';carregar();};
  await carregar();
 }

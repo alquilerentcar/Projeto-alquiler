@@ -75,8 +75,55 @@ async function arquivos(body,autorizacao){
   const j=s.ok?await s.json().catch(()=>null):null;urls.push(j?.signedURL?SUPABASE_URL+'/storage/v1'+j.signedURL:null);}
  return {ok:true,urls};}
 
+// ===== Pix pelo Mercado Pago =====
+// MERCADOPAGO_ACCESS_TOKEN (na Vercel deste projeto): token de produção da conta que recebe. Nunca no código nem no chat.
+const MP='https://api.mercadopago.com/v1/payments';
+const APP_URL=process.env.APP_URL||'https://alquiler-app-locatario.vercel.app';
+function mpToken(){const t=process.env.MERCADOPAGO_ACCESS_TOKEN;if(!t)throw falha(503,'O pagamento por Pix ainda não foi ligado. Fale com a locadora.');return t;}
+async function comoLocatario(nome,args,autorizacao){
+ if(!/^Bearer [A-Za-z0-9._-]{20,}$/.test(String(autorizacao||'')))throw falha(401,'Entre de novo no app.');
+ const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+nome,{method:'POST',headers:{apikey:ANON,Authorization:autorizacao,'Content-Type':'application/json'},body:JSON.stringify(args||{}),signal:AbortSignal.timeout(15000)});
+ const j=await r.json().catch(()=>null);
+ if(r.status===401||r.status===403)throw falha(401,'Entre de novo no app.');
+ if(!r.ok)throw falha(400,j?.message&&/[a-zà-ú]/i.test(j.message)&&j.message.length<200?j.message:'Não foi possível concluir agora.');return j;}
+// Data no formato do Mercado Pago, no fuso de Manaus: 2026-12-10T00:00:00.000-04:00
+const dataMp=iso=>{const d=new Date(new Date(iso).getTime()-4*3600e3);return d.toISOString().slice(0,23)+'-04:00';};
+async function pagamentoMp(id){const r=await fetch(MP+'/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+mpToken()},signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw falha(502,'Não foi possível consultar o Mercado Pago.');return r.json();}
+// Pagamento aprovado no Mercado Pago: dá baixa no sistema (uma vez só; o banco confere valor e cobrança).
+async function confirmarSeAprovado(p){if(p?.status!=='approved'||!/^[0-9a-f-]{36}$/.test(String(p.external_reference||'')))return null;
+ return rpc('app_pix_confirmar_servico',{p_id:p.external_reference,p_mp_id:String(p.id),p_valor:Number(p.transaction_amount),p_pago_em:p.date_approved||new Date().toISOString()});}
+
+async function pix(autorizacao){
+ const x=await comoLocatario('app_pix_preparar',{},autorizacao);
+ if(x.mp_id&&x.qr_code)return {ok:true,pix:x};
+ const corpo={transaction_amount:Number(x.valor),description:'Alquiler · diárias e parcelas',payment_method_id:'pix',external_reference:x.id,
+  notification_url:APP_URL+'/api/acesso?mp=1',date_of_expiration:dataMp(x.expira_em),
+  payer:{email:x.email&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)?x.email:'locatario@grupoalquiler.com.br',first_name:String(x.nome||'').split(' ')[0]||undefined}};
+ let r,j;try{r=await fetch(MP,{method:'POST',headers:{Authorization:'Bearer '+mpToken(),'Content-Type':'application/json','X-Idempotency-Key':x.id},body:JSON.stringify(corpo),signal:AbortSignal.timeout(20000)});j=await r.json().catch(()=>({}));}
+ catch{throw falha(504,'O Mercado Pago não respondeu. Tente de novo em instantes.');}
+ if(!r.ok){console.error('mp',r.status,j?.message,j?.cause?.[0]?.code);throw falha(502,'Não foi possível gerar o Pix agora. Tente de novo em instantes.');}
+ const t=j.point_of_interaction?.transaction_data||{};
+ await rpc('app_pix_registrar',{p_id:x.id,p_mp_id:String(j.id),p_qr:t.qr_code||null,p_base64:t.qr_code_base64||null,p_link:t.ticket_url||null});
+ return {ok:true,pix:{...x,mp_id:String(j.id),status:'pendente',qr_code:t.qr_code,qr_base64:t.qr_code_base64,link:t.ticket_url}};}
+
+// O app pergunta se já foi pago; se o aviso do Mercado Pago ainda não chegou, confere direto lá.
+async function pixSituacao(body,autorizacao){
+ if(!/^[0-9a-f-]{36}$/.test(String(body?.id||'')))throw falha(400,'Pagamento inválido.');
+ let s=await comoLocatario('app_pix_situacao',{p_id:body.id},autorizacao);
+ if(s.status==='pendente'&&s.mp_id){const p=await pagamentoMp(s.mp_id).catch(()=>null);if(await confirmarSeAprovado(p))s=await comoLocatario('app_pix_situacao',{p_id:body.id},autorizacao);}
+ return {ok:true,status:s.status,pago_em:s.pago_em};}
+
+// Aviso do Mercado Pago (sem login): só traz o número do pagamento; os dados são lidos de novo no Mercado Pago.
+async function avisoMp(body,query){
+ const id=String(body?.data?.id||query.get('data.id')||query.get('id')||'');const tipo=String(body?.type||body?.topic||query.get('type')||query.get('topic')||'');
+ if(!/^\d{1,20}$/.test(id)||!/payment/.test(tipo))return {ok:true};
+ const p=await pagamentoMp(id);await confirmarSeAprovado(p);return {ok:true};}
+
 async function acao(body,ip,autorizacao){
  if(body?.acao==='arquivos')return arquivos(body,autorizacao);
+ if(body?.acao==='pix')return pix(autorizacao);
+ if(body?.acao==='pix_situacao')return pixSituacao(body,autorizacao);
  const cpf=String(body?.cpf||'').replace(/\D/g,'');if(cpf.length!==11)throw falha(400,'Informe os 11 números do CPF.');
  if(body.acao==='codigo'){
   if(!nascimentoValido(body.nascimento))throw falha(400,'Informe a data de nascimento.');
@@ -109,6 +156,8 @@ async function acao(body,ip,autorizacao){
 
 module.exports=async function handler(req,res){
  if(req.method!=='POST')return json(res,405,{error:'Método não permitido.'});
+ const query=new URL(req.url||'/','http://x').searchParams;
+ if(query.get('mp')==='1'){try{return json(res,200,await avisoMp(await lerJson(req),query));}catch(e){console.error('aviso mp',e.message);return json(res,e.status===503?200:500,{ok:false});}}
  try{return json(res,200,await acao(await lerJson(req),ipDe(req),req.headers.authorization));}
  catch(e){return json(res,e.status||500,{error:e.status?e.message:'Erro inesperado. Tente de novo.'});}};
-module.exports.acao=acao;
+module.exports.acao=acao;module.exports.avisoMp=avisoMp;module.exports.dataMp=dataMp;

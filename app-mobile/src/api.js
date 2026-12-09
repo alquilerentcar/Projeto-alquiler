@@ -26,3 +26,8 @@ export async function rpc(nome){const {data,error}=await db.rpc(nome);
 // Arquivos (CNH, contrato, CRLV, fotos): o servidor confere se são do locatário e devolve links que valem 5 minutos.
 export async function links(itens){const {data:{session}}=await db.auth.getSession();if(!session)throw new Error('Entre de novo no app.');
  const j=await servidor({acao:'arquivos',itens:itens.map(x=>({bucket:x.bucket,path:x.path}))},session.access_token);return j.urls||[];}
+
+// Pix (Mercado Pago): o servidor gera a cobrança do que vence até hoje e devolve QR Code, copia e cola e link.
+async function tokenAtual(){const {data:{session}}=await db.auth.getSession();if(!session)throw new Error('Entre de novo no app.');return session.access_token;}
+export async function gerarPix(){const j=await servidor({acao:'pix'},await tokenAtual());return j.pix;}
+export async function situacaoPix(id){return servidor({acao:'pix_situacao',id},await tokenAtual());}

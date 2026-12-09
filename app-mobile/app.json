@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Alquiler",
+    "slug": "alquiler-locatario",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "alquiler",
+    "ios": {
+      "bundleIdentifier": "br.com.grupoalquiler.locatario",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "br.com.grupoalquiler.locatario",
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1f4d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

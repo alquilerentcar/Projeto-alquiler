@@ -94,10 +94,12 @@ async function pagamentoMp(id){const r=await fetch(MP+'/'+encodeURIComponent(id)
 async function confirmarSeAprovado(p){if(p?.status!=='approved'||!/^[0-9a-f-]{36}$/.test(String(p.external_reference||'')))return null;
  return rpc('app_pix_confirmar_servico',{p_id:p.external_reference,p_mp_id:String(p.id),p_valor:Number(p.transaction_amount),p_pago_em:p.date_approved||new Date().toISOString()});}
 
-async function pix(autorizacao){
- const x=await comoLocatario('app_pix_preparar',{},autorizacao);
+async function pix(body,autorizacao){
+ const valor=body?.valor==null?null:Math.round(Number(body.valor)*100)/100;
+ if(valor!==null&&!(valor>=1&&valor<=1e6))throw falha(400,'Informe um valor a partir de R$ 1,00.');
+ const x=await comoLocatario('app_pix_preparar',valor===null?{}:{p_valor:valor},autorizacao);
  if(x.mp_id&&x.qr_code)return {ok:true,pix:x};
- const corpo={transaction_amount:Number(x.valor),description:'Alquiler · diárias e parcelas',payment_method_id:'pix',external_reference:x.id,
+ const corpo={transaction_amount:Number(x.valor),description:x.parcial?'Alquiler · pagamento parcial':'Alquiler · diárias e parcelas',payment_method_id:'pix',external_reference:x.id,
   notification_url:APP_URL+'/api/acesso?mp=1',date_of_expiration:dataMp(x.expira_em),
   payer:{email:x.email&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)?x.email:'locatario@grupoalquiler.com.br',first_name:String(x.nome||'').split(' ')[0]||undefined}};
  let r,j;try{r=await fetch(MP,{method:'POST',headers:{Authorization:'Bearer '+mpToken(),'Content-Type':'application/json','X-Idempotency-Key':x.id},body:JSON.stringify(corpo),signal:AbortSignal.timeout(20000)});j=await r.json().catch(()=>({}));}
@@ -122,7 +124,7 @@ async function avisoMp(body,query){
 
 async function acao(body,ip,autorizacao){
  if(body?.acao==='arquivos')return arquivos(body,autorizacao);
- if(body?.acao==='pix')return pix(autorizacao);
+ if(body?.acao==='pix')return pix(body,autorizacao);
  if(body?.acao==='pix_situacao')return pixSituacao(body,autorizacao);
  const cpf=String(body?.cpf||'').replace(/\D/g,'');if(cpf.length!==11)throw falha(400,'Informe os 11 números do CPF.');
  if(body.acao==='codigo'){

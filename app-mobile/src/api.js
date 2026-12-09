@@ -29,5 +29,5 @@ export async function links(itens){const {data:{session}}=await db.auth.getSessi
 
 // Pix (Mercado Pago): o servidor gera a cobrança do que vence até hoje e devolve QR Code, copia e cola e link.
 async function tokenAtual(){const {data:{session}}=await db.auth.getSession();if(!session)throw new Error('Entre de novo no app.');return session.access_token;}
-export async function gerarPix(){const j=await servidor({acao:'pix'},await tokenAtual());return j.pix;}
+export async function gerarPix(valor){const j=await servidor(valor==null?{acao:'pix'}:{acao:'pix',valor},await tokenAtual());return j.pix;}
 export async function situacaoPix(id){return servidor({acao:'pix_situacao',id},await tokenAtual());}

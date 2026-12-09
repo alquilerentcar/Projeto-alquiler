@@ -20,6 +20,11 @@ const api=require('../app-locatario/api/acesso.js');
  assert.equal(mp.corpo.date_of_expiration,'2026-12-10T00:00:00.000-04:00');assert.equal(mp.headers['X-Idempotency-Key'],ID);
  assert(chamadas.some(c=>/app_pix_registrar/.test(c.url)&&c.corpo.p_mp_id==='987'));
  await assert.rejects(api.acao({acao:'pix'},'1.1.1.1',''),/Entre de novo/);
+ // Parcial: o valor escolhido vai para o banco; valor inválido nem chega lá.
+ chamadas.length=0;await api.acao({acao:'pix',valor:150.5},'1.1.1.1','Bearer '+'a'.repeat(40));
+ assert.deepEqual(chamadas.find(c=>/app_pix_preparar/.test(c.url)).corpo,{p_valor:150.5});
+ chamadas.length=0;await assert.rejects(api.acao({acao:'pix',valor:0.5},'1.1.1.1','Bearer '+'a'.repeat(40)),/R\$ 1,00/);
+ await assert.rejects(api.acao({acao:'pix',valor:'abc'},'1.1.1.1','Bearer '+'a'.repeat(40)),/R\$ 1,00/);assert.equal(chamadas.length,0);
  chamadas.length=0;await api.avisoMp({type:'payment',data:{id:'987'}},new URLSearchParams());
  const c=chamadas.find(x=>/app_pix_confirmar_servico/.test(x.url));assert(c);assert.deepEqual([c.corpo.p_id,c.corpo.p_mp_id,c.corpo.p_valor],[ID,'987',340]);
  chamadas.length=0;await api.avisoMp({type:'payment',data:{id:'555'}},new URLSearchParams());

@@ -56,10 +56,10 @@ function Financeiro({f,recarregar}){const {c}=useTema();const x=separar(f);const
     <View key={rot} style={{flex:1,borderRadius:12,paddingVertical:8,paddingHorizontal:10,backgroundColor:ruim?'rgba(255,120,120,.25)':'rgba(255,255,255,.13)'}}>
      <Text style={{color:'#fff',opacity:.9,fontSize:11.5}}>{rot}</Text><Text style={{color:'#fff',fontWeight:'700',fontSize:15}}>{brl(v)}</Text></View>)}</View>
    {devido>0?<Pressable onPress={()=>setPagando(true)} accessibilityRole="button" style={({pressed})=>({marginTop:14,backgroundColor:'#fff',borderRadius:12,paddingVertical:13,alignItems:'center',flexDirection:'row',justifyContent:'center',gap:8,opacity:pressed?.85:1})}>
-    <Text style={{color:'#0b1f4d',fontWeight:'800',fontSize:16}}>Pagar {brl(devido)} com Pix</Text></Pressable>:null}
+    <Text style={{color:'#0b1f4d',fontWeight:'800',fontSize:16}}>Pagar com Pix · {brl(devido)}</Text></Pressable>:null}
    <Text style={{color:'#fff',opacity:.85,fontSize:12.5,marginTop:10}}>Diária paga até {f.multa_ate||'00:00'} não tem multa.</Text>
   </LinearGradient>
-  <Pix aberto={pagando} fechar={()=>{setPagando(false);recarregar&&recarregar();}} pago={()=>recarregar&&recarregar()}/>
+  <Pix aberto={pagando} total={devido} atrasado={x.soma(x.atraso)} fechar={()=>{setPagando(false);recarregar&&recarregar();}} pago={()=>recarregar&&recarregar()}/>
   {f.caucao?<Caucao k={f.caucao}/>:null}
   <View style={{flexDirection:'row',gap:10,alignItems:'flex-start',paddingVertical:12,paddingHorizontal:14,borderRadius:14,marginBottom:14,backgroundColor:n?c.erroFundo:c.okFundo}}>
    <Icone nome={n?'alerta':'ok'} cor={n?c.erro:c.ok}/>

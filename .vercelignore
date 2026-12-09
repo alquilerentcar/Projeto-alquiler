@@ -17,3 +17,6 @@ zapsign-test.js
 
 # App do locatário: projeto Vercel separado (pasta raiz app-locatario).
 app-locatario/
+
+# App de celular (Expo): publicado nas lojas, não na Vercel.
+app-mobile/

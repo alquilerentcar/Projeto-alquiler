@@ -265,6 +265,15 @@ async function handler(request,response) {
       return json(response,200,{gerados:Number(body)||0,crlv_enviados:crlvEnviados,rastreadores});}
     catch{return json(response,500,{error:'Falha ao gerar avisos.'});}
   }
+  // Troca por KM de hora em hora: o pg_cron do Supabase chama com a senha do agendador (gerada no banco, tabela agendador_token).
+  if(route==='/api/trocas-km'&&request.method==='POST'){
+    try{const key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!key)return json(response,503,{error:'Servidor sem a chave de serviço.'});
+      const recebido=String(request.headers['x-agendador']||'');if(recebido.length<32)return json(response,401,{error:'Não autorizado.'});
+      const r=await fetch(supabaseUrl+'/rest/v1/agendador_token?select=token&id=eq.1',{headers:{apikey:key,Authorization:'Bearer '+key}});const certo=String((r.ok?await r.json():[])[0]?.token||'');
+      const {timingSafeEqual}=require('node:crypto');if(certo.length<32||certo.length!==recebido.length||!timingSafeEqual(Buffer.from(certo),Buffer.from(recebido)))return json(response,401,{error:'Não autorizado.'});
+      return json(response,200,await require('./trocas-km.cjs').rodar({supabaseUrl,serviceKey:key}));}
+    catch(error){return json(response,500,{error:'Falha na rotina de troca por KM.'});}
+  }
   // WhatsApp (Meta): a Meta chama sem login. GET liga o webhook; POST traz mensagens e status, conferidos pela assinatura.
   if(route==='/api/whatsapp-webhook'||route==='/api/whatsapp/webhook'){
     const wa=require('./whatsapp.cjs');

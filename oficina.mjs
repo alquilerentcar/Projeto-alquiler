@@ -5,8 +5,8 @@ import {lerNFe,casarItens} from './nfe-core.mjs?v=20261123b';
 import {celebrar} from './celebrar.mjs?v=20261128';
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {montarMedidor,NIVEIS,nivelDoTexto} from './combustivel-medidor.mjs?v=20261128b';
-import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261128d';
-import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261128c';
+import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261211';
+import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261211';
 import {paginaEtiquetas,ean13Valido,FORMATOS} from './etiqueta-core.mjs?v=20261118b';
 import {serialSuportado,portaAutorizada,conectarImpressora,imprimirSerial} from './impressora-serial.mjs?v=20261118';
 const FORMATO_USB='usb';
@@ -19,7 +19,7 @@ const btn=(text,cls='btn btn-quiet')=>{const b=el('button',text,cls);b.type='but
 const missing=e=>e?.code==='PGRST202'||/Could not find the function|schema cache|function .* does not exist/i.test(e?.message||'');
 const SETUP='Sem acesso à Oficina. Confira se o módulo Oficina está liberado para a empresa e para o seu usuário em Acessos (e se sql/oficina_modulo.sql foi aplicado).';
 const ORC_STATUS={em_elaboracao:'Em elaboração',aguardando_aprovacao:'Aguardando aprovação',aprovado:'Aprovado',reprovado:'Reprovado'};
-const ABAS=[['manutencoes','Manutenções'],['clientes','Veículos de clientes'],['saida','Retirar peça'],['fotos','Fotos pendentes'],['entrada','Entrada de peças'],['notas','Notas fiscais'],['estoque','Estoque'],['aprovacoes','Aprovações'],['financeiro','Financeiro'],['movimentos','Movimentos'],['servicos','Serviços e ajustes']];
+const ABAS=[['manutencoes','Manutenções'],['clientes','Veículos de clientes'],['saida','Retirar peça'],['fotos','Fotos pendentes'],['entrada','Entrada de peças'],['notas','Notas fiscais'],['estoque','Estoque'],['aprovacoes','Aprovações'],['financeiro','Financeiro'],['receber','A receber'],['movimentos','Movimentos'],['servicos','Serviços e ajustes']];
 // Categorias do estoque: vêm do cadastro da empresa (oficina_categorias); esta lista é só a reserva se o banco ainda não tiver.
 const CAT_ITEM={pecas:'Peças',uso_consumo:'Uso e consumo',revenda:'Revenda',obra:'Construção em andamento',limpeza:'Material de limpeza',ferramenta:'Ferramenta',outros:'Outros'};
 let CATS=Object.entries(CAT_ITEM).map(([chave,nome])=>({chave,nome,ativo:true,itens:0}));
@@ -335,7 +335,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   sec.append(grade.el);
   // Mesmo filtro da tabela vale para o relatório em PDF.
   const passa=p=>{const q=busca.value.toLocaleLowerCase('pt-BR').trim(),sit=situacaoEstoque(p);if(filtro.value==='repor'&&sit==='Normal')return false;if(filtro.value.startsWith('cat:')&&(p.categoria||'pecas')!==filtro.value.slice(4))return false;return !q||(p.descricao+' '+(p.codigo_barras||'')+' '+(p.codigo_interno||'')+' '+(p.localizacao||'')+' '+(p.marca||'')+' '+(p.ultimo_fornecedor||'')).toLocaleLowerCase('pt-BR').includes(q);};
-  rel.onclick=async()=>{rel.disabled=true;const antes=rel.textContent;rel.textContent='Gerando…';try{const {gerarEstoquePdf}=await import('./estoque-pdf.mjs?v=20261129-movimentos');
+  rel.onclick=async()=>{rel.disabled=true;const antes=rel.textContent;rel.textContent='Gerando…';try{const {gerarEstoquePdf}=await import('./estoque-pdf.mjs?v=20261211');
     const filtroTxt=[filtro.options[filtro.selectedIndex]?.text,busca.value.trim()?'busca: '+busca.value.trim():''].filter(Boolean).join(' · ');
     const bytes=await gerarEstoquePdf({db,company,produtos:painel.produtos.filter(passa),categorias:CAT_ITEM,filtro:filtroTxt});
     const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`estoque-${new Date(Date.now()-4*3600000).toISOString().slice(0,10)}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Relatório do estoque gerado.';celebrar('Relatório gerado!','Estoque em PDF baixado.');}
@@ -606,7 +606,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   async function carregarMov(){erro.textContent='';ver.disabled=true;try{const [m1,m2]=await Promise.all([rpc('oficina_movimentos_relatorio',{p_empresa:company.id,p_de:de.value,p_ate:ate.value}),rpc('oficina_movimentos_cobranca',{p_empresa:company.id,p_de:de.value,p_ate:ate.value}).catch(()=>[])]);rows=m1;cob=new Map((m2||[]).map(x=>[x.id,x]));desenharMov();}catch(e){erro.textContent=e.message;}finally{ver.disabled=false;}}
   // PDF timbrado com o mesmo filtro da tela.
   pdfMov.onclick=async()=>{pdfMov.disabled=true;const antes=pdfMov.textContent;pdfMov.textContent='Gerando…';erro.textContent='';
-   try{const {gerarMovimentosPdf}=await import('./estoque-pdf.mjs?v=20261129-movimentos');const v=grade.linhasNaTela(),dataBr=d=>String(d||'').split('-').reverse().join('/');
+   try{const {gerarMovimentosPdf}=await import('./estoque-pdf.mjs?v=20261211');const v=grade.linhasNaTela(),dataBr=d=>String(d||'').split('-').reverse().join('/');
     const mostra=Object.entries(marcas).filter(([,c])=>c.checked).map(([k])=>({entrada:'entradas',saida:'saídas',ajuste:'ajustes'})[k]).join(', ');
     const filtroTxt=['Mostrando: '+(mostra||'nada'),tipo.value?'saídas para '+tipo.options[tipo.selectedIndex].text.toLowerCase():'',busca.value.trim()?'busca: '+busca.value.trim():''].filter(Boolean).join(' · ');
     const bytes=await gerarMovimentosPdf({db,company,linhas:v.map(texto),periodo:dataBr(de.value)+' a '+dataBr(ate.value),filtro:filtroTxt,
@@ -667,11 +667,76 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    w.document.open();w.document.write(paginaOrdemServico({orcamento:o,vistorias:vs,urls}));w.document.close();w.focus();setTimeout(()=>w.print(),800);}
   catch(e){w.close();alert(e.message);}
  }
+ // ---------- Cliente de fora: dados do cliente no orçamento ----------
+ function clienteFora(o,m,editavel){
+  const c=o.cliente||{},box=el('div',null,'panel'),er=el('p',null,'ofi-erro');box.style.padding='12px';
+  const linha=[c.nome,c.documento?fmtDoc(c.documento):'sem CPF/CNPJ',c.telefone?fmtTel(c.telefone):'',c.email||''].filter(Boolean).join(' · ');
+  box.append(el('h3','Cliente'),el('p',linha));
+  if(!c.cadastrado||!c.documento)box.append(el('p','Complete o cadastro do cliente para o CPF/CNPJ sair no orçamento e na conta a receber.','section-note'));
+  const ed=btn(c.cadastrado?'Editar dados do cliente':'Cadastrar dados do cliente');box.append(ed,er);
+  ed.onclick=()=>{ed.hidden=true;const f=el('div',null,'form-grid'),nome=campo(f,'Nome ou razão social',input()),doc=campo(f,'CPF ou CNPJ',input()),tel=campo(f,'Telefone com DDD',input()),em=campo(f,'E-mail',input('email'));
+   nome.value=c.nome||m.cliente_externo||'';doc.value=c.documento?fmtDoc(c.documento):'';tel.value=c.telefone?fmtTel(c.telefone):'';em.value=c.email||'';doc.inputMode='numeric';tel.inputMode='tel';
+   const salvar=btn('Salvar cliente','btn btn-primary'),cancelar=btn('Cancelar');f.append(salvar,cancelar);box.append(f);nome.focus();
+   cancelar.onclick=()=>{f.remove();ed.hidden=false;};
+   salvar.onclick=async()=>{er.textContent='';const d=doc.value.replace(/[^0-9A-Za-z]/g,'');if(d&&![11,14].includes(d.length)){er.textContent='O CPF tem 11 números e o CNPJ tem 14.';return;}
+    salvar.disabled=true;try{await rpc('oficina_veiculo_cliente_salvar',{p_empresa:company.id,p_id:c.id||null,p_dados:{placa:m.placa,marca:c.marca,modelo:c.modelo||o.manutencao.veiculo,ano:c.ano,cor:c.cor,proprietario_nome:nome.value,proprietario_documento:d,telefone:tel.value,email:em.value}});
+     await orcamento(m);status.textContent='Dados do cliente salvos.';}catch(e){er.textContent=e.message;salvar.disabled=false;}};};
+  return box;}
+ // ---------- Cliente de fora: conta a receber ----------
+ const FORMA={pix:'Pix',dinheiro:'Dinheiro',cartao:'Cartão',boleto:'Boleto',transferencia:'Transferência',outro:'Outro'};
+ const dia=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
+ const hojeManaus=()=>new Date(Date.now()-4*3600000).toISOString().slice(0,10);
+ function contaReceber(o,m,st){
+  const box=el('div',null,'panel'),er=el('p',null,'ofi-erro'),r=o.recebivel;box.style.padding='12px';box.append(el('h3','Conta a receber do cliente'));
+  if(!r){
+   if(st!=='aprovado'){box.append(el('p','Depois que o orçamento for aprovado, gere aqui a conta a receber de '+brl(o.totais.geral)+'.','section-note'));return box;}
+   const f=el('div',null,'ofi-linha'),venc=campo(f,'Vencimento',input('date')),obs=campo(f,'Observação (opcional)',input()),gerar=btn('Gerar conta a receber de '+brl(o.totais.geral),'btn btn-primary');
+   venc.value=hojeManaus();obs.placeholder='Ex.: pagar na retirada do carro';f.append(gerar);box.append(f,el('p','Depois de gerada, o orçamento não muda mais. Se precisar ajustar, cancele a conta (sem recebimentos) e gere de novo.','section-note'),er);
+   gerar.onclick=async()=>{er.textContent='';gerar.disabled=true;try{await rpc('oficina_receber_gerar',{p_empresa:company.id,p_manutencao:m.id,p_vencimento:venc.value||null,p_observacao:obs.value||null});await carregar();await orcamento(m);status.textContent='Conta a receber gerada.';celebrar('Conta a receber gerada!',brl(o.totais.geral)+' · '+(o.cliente?.nome||m.cliente_externo));}catch(e){er.textContent=e.message;gerar.disabled=false;}};
+   return box;}
+  box.append(blocoRecebivel(r,async()=>{await carregar();await orcamento(m);}));
+  if(Math.abs(Number(r.valor)-Number(o.totais.geral))>=0.01)box.append(el('p','Atenção: o orçamento hoje soma '+brl(o.totais.geral)+', diferente da conta a receber ('+brl(r.valor)+').','ofi-erro'));
+  return box;}
+ // Valor, recebido, saldo, recebimentos (com estorno) e o formulário de recebimento. Usado no orçamento e na aba A receber.
+ function blocoRecebivel(r,depois){
+  const box=el('div'),er=el('p',null,'ofi-erro'),saldo=Number(r.saldo),vencida=saldo>0&&r.vencimento<hojeManaus();
+  const tot=el('div',null,'ofi-totais');for(const [k,v] of [['Valor',brl(r.valor)],['Recebido',brl(r.recebido)],['Falta receber',brl(saldo)],['Vencimento',dia(r.vencimento)+(vencida?' (vencida)':'')]])tot.append(el('span',k),el('strong',v));
+  box.append(el('p',[r.cliente_nome,r.cliente_documento?fmtDoc(r.cliente_documento):''].filter(Boolean).join(' · ')+(r.observacao?' · '+r.observacao:'')),tot);
+  const ativos=(r.recebimentos||[]);if(ativos.length){const ul=el('ul');for(const x of ativos){const li=el('li',`${dia(x.recebido_em)} · ${brl(x.valor)} · ${FORMA[x.forma]||x.forma}${x.observacao?' · '+x.observacao:''}`);
+    if(x.estornado_em){li.style.textDecoration='line-through';li.append(el('small',' estornado: '+(x.motivo_estorno||'')));}
+    else{const es=btn('Estornar');es.onclick=async()=>{const mot=await (window.bgPerguntar||prompt)('Por que estornar o recebimento de '+brl(x.valor)+'?');if(!mot)return;try{await rpc('oficina_receber_estornar',{p_empresa:company.id,p_recebimento:x.id,p_motivo:mot});await depois();status.textContent='Recebimento estornado.';}catch(e){er.textContent=e.message;}};li.append(document.createTextNode(' '),es);}
+    ul.append(li);}box.append(ul);}
+  if(saldo>0){const f=el('div',null,'ofi-linha'),val=campo(f,'Valor recebido (R$)',input()),dt=campo(f,'Data',input('date')),fm=el('select'),obs=campo(f,'Observação',input()),ok=btn('Registrar recebimento','btn btn-primary');
+   for(const [k,l] of Object.entries(FORMA)){const op=el('option',l);op.value=k;fm.append(op);}campo(f,'Forma',fm);f.append(ok);val.inputMode='decimal';val.value=saldo.toFixed(2).replace('.',',');dt.value=hojeManaus();dt.max=hojeManaus();
+   ok.onclick=async()=>{er.textContent='';const v=lerValor(val.value);if(!(v>0)){er.textContent='Informe o valor recebido.';return;}ok.disabled=true;
+    try{await rpc('oficina_receber_registrar',{p_empresa:company.id,p_recebivel:r.id,p_valor:v,p_data:dt.value||null,p_forma:fm.value,p_observacao:obs.value||null});await depois();status.textContent='Recebimento de '+brl(v)+' registrado.';celebrar('Recebimento registrado!',brl(v)+' · '+r.cliente_nome);}catch(e){er.textContent=e.message;ok.disabled=false;}};
+   box.append(f);
+   if(!ativos.some(x=>!x.estornado_em)){const ca=btn('Cancelar conta a receber');ca.onclick=async()=>{const mot=await (window.bgPerguntar||prompt)('Por que cancelar a conta a receber de '+brl(r.valor)+'? O orçamento volta a poder ser ajustado.');if(!mot)return;try{await rpc('oficina_receber_cancelar',{p_empresa:company.id,p_recebivel:r.id,p_motivo:mot});await depois();status.textContent='Conta a receber cancelada.';}catch(e){er.textContent=e.message;}};box.append(ca);}}
+  else box.append(el('p','Recebido por completo. Obrigado!','section-note'));
+  box.append(er);return box;}
+ // ---------- Aba A receber (clientes de fora) ----------
+ async function abaReceber(){
+  const sec=el('section',null,'panel'),top=el('div',null,'ofi-linha'),filtro=el('select'),busca=input('search'),erro=el('p',null,'ofi-erro'),resumo=el('div',null,'metrics dashboard-metrics'),lista=el('div');
+  for(const [k,l] of [['abertas','Em aberto'],['todas','Todas'],['recebidas','Recebidas']]){const op=el('option',l);op.value=k;filtro.append(op);}filtro.setAttribute('aria-label','Filtro');busca.placeholder='Buscar cliente, CNPJ, placa, nº…';busca.setAttribute('aria-label','Buscar conta a receber');top.append(filtro,busca);
+  sec.append(el('h2','A receber'),el('p','Serviços da oficina para clientes de fora da frota. A conta nasce no orçamento aprovado (botão Gerar conta a receber).','section-note'),top,erro,resumo,lista);body.append(sec);
+  let rows=[];try{rows=await rpc('oficina_receber_lista',{p_empresa:company.id})||[];}catch(e){erro.textContent=/oficina_receber_lista|Could not find|schema cache/i.test(e.message)?'Aplique sql/oficina_cliente_fora.sql no Supabase para ativar o A receber.':e.message;}
+  const metric=(l,v)=>{const x=el('div',null,'metric');x.append(el('span',l),el('strong',v));return x;};
+  const soma=(l,k)=>l.reduce((s,r)=>s+Number(r[k]||0),0),abertas=rows.filter(r=>Number(r.saldo)>0),vencidas=abertas.filter(r=>r.vencimento<hojeManaus());
+  resumo.append(metric('Falta receber',brl(soma(abertas,'saldo'))),metric('Vencido',brl(soma(vencidas,'saldo'))),metric('Já recebido',brl(soma(rows,'recebido'))),metric('Contas em aberto',String(abertas.length)));
+  const norm=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  const desenharR=()=>{lista.replaceChildren();const q=norm(busca.value).trim();
+   const v=rows.filter(r=>(filtro.value==='todas'||(filtro.value==='abertas'?Number(r.saldo)>0:Number(r.saldo)<=0))&&(!q||norm([r.cliente_nome,r.cliente_documento,r.placa,r.veiculo,'#'+r.numero,r.numero].join(' ')).includes(q)));
+   if(!v.length)lista.append(el('p',rows.length?'Nada neste filtro.':'Nenhuma conta a receber ainda.','section-note'));
+   for(const r of v){const c=el('div',null,'panel');c.style.padding='12px';c.style.marginTop='10px';const h=el('div',null,'ofi-linha');
+    h.append(el('strong','#'+r.numero+' · '+r.placa+(r.veiculo?' · '+r.veiculo:'')));const ab=btn('Ver orçamento');ab.onclick=()=>orcamento({id:r.manutencao_id,numero:r.numero,placa:r.placa,veiculo:r.veiculo});h.append(ab);
+    c.append(h,blocoRecebivel(r,async()=>{await recarregar();}));lista.append(c);}};
+  filtro.onchange=desenharR;busca.oninput=desenharR;desenharR();
+ }
  async function orcamento(m){if(secao==='clientes')painel=await rpc('oficina_painel',{p_empresa:company.id});
   dialog.replaceChildren();const head=el('div',null,'dialog-header'),box=el('div',null,'dialog-body'),fechar=btn('Fechar');fechar.onclick=()=>dialog.close();head.append(el('h2','Orçamento · '+rotuloManutencao(m)),fechar);dialog.append(head,box);
   box.append(el('p','Carregando…'));if(!dialog.open)dialog.showModal();
   let o;try{o=await rpc('oficina_orcamento',{p_empresa:company.id,p_manutencao:m.id});}catch(e){box.replaceChildren(el('p',e.message,'ofi-erro'));return;}
-  box.replaceChildren();const mm=o.manutencao,st=mm.orcamento_status||'em_elaboracao',editavel=['aberta','aguardando_pecas'].includes(mm.status)&&!mm.cobranca_debito_id&&['em_elaboracao','reprovado'].includes(st),erro=el('p',null,'ofi-erro');
+  box.replaceChildren();const mm=o.manutencao,st=mm.orcamento_status||'em_elaboracao',editavel=['aberta','aguardando_pecas'].includes(mm.status)&&!mm.cobranca_debito_id&&!o.recebivel&&['em_elaboracao','reprovado'].includes(st),erro=el('p',null,'ofi-erro');
   const sit=el('p');sit.append(document.createTextNode('Orçamento: '),badge(st));if(mm.orcamento_observacao)sit.append(document.createTextNode(' · '+mm.orcamento_observacao));box.append(sit);
   box.append(el('p','Motivo: '+mm.motivo));
   // Responsável: ocupante atual (sugerido) ou outro locatário recente; sem locatário, a empresa paga.
@@ -683,7 +748,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    busca.oninput=()=>{clearTimeout(t0);t0=setTimeout(async()=>{if(busca.value.trim().length<3)return;try{const l=await rpc('oficina_buscar_locatarios',{p_empresa:company.id,p_texto:busca.value});
     for(const c of l){if([...rs.options].some(o=>o.value===c.cliente_id))continue;const op=el('option',c.nome+' · '+c.empresa);op.value=c.cliente_id;rs.append(op);}if(l.length)rs.focus();}catch(e){erro.textContent=e.message;}},300);};}
   rs.onchange=async()=>{try{await rpc('oficina_manutencao_responsavel',{p_empresa:company.id,p_manutencao:m.id,p_cliente:rs.value||null});await carregar();await orcamento(m);}catch(e){erro.textContent=e.message;}};
-  box.append(resp);
+  if(o.fora)box.append(clienteFora(o,m,editavel));else box.append(resp);
   // Linhas: peças (saídas do estoque) e serviços.
   const t=el('table'),tb=el('tbody'),hr=el('tr');for(const h of ['Tipo','Descrição','Qtd','Unitário','Total','Corretiva / preventiva','Locatário',''])hr.append(el('th',h));const th=el('thead');th.append(hr);t.append(th,tb);
   const vista=montarOrcamento(o);
@@ -706,6 +771,8 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   if(!o.linhas.length){const r=el('tr'),d=el('td','Nenhuma peça ou serviço lançado.');d.colSpan=8;r.append(d);tb.append(r);}
   const w=el('div',null,'table-scroll');w.append(t);box.append(w);
   const tot=el('div',null,'ofi-totais');for(const [k,v] of vista.totais){tot.append(el('span',k),el('strong',v));}box.append(tot,el('p',vista.regra+(vista.cobrado?' '+vista.cobrado:''),'section-note'));
+  if(o.fora)box.append(el('p','Peças com a taxa de '+Number(o.margem_fora||0).toLocaleString('pt-BR')+'% sobre o custo (cliente de fora). Serviços pelo valor lançado.','section-note'));
+  if(o.fora)box.append(contaReceber(o,m,st));
   // Lançar serviço (do catálogo ou avulso, interno ou de fora).
   if(editavel){
    const f=el('div',null,'ofi-linha'),sv=el('select'),desc=campo(f,'Descrição do serviço',input()),cat=el('select'),nat=el('select'),q=campo(f,'Qtd',input()),val=campo(f,'Valor (R$)',input()),fora=input('checkbox'),forn=campo(f,'Quem fez (serviço de fora)',input()),add=btn('Lançar serviço','btn btn-primary');
@@ -729,7 +796,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    if(!pend.length&&!lista.length)fotos.append(el('p','Nenhuma peça retirada.','section-note'));}).catch(e=>fotos.append(el('p',e.message,'ofi-erro')));
   box.append(erro);
   const acoes=el('div',null,'dialog-footer'),pdf=btn('Gerar orçamento (papel timbrado)','btn btn-primary');
-  pdf.onclick=async()=>{erro.textContent='';pdf.disabled=true;try{const {gerarOrcamentoPdf}=await import('./orcamento-pdf.mjs?v=20261128c');const bytes=await gerarOrcamentoPdf({db,company,orcamento:o});
+  pdf.onclick=async()=>{erro.textContent='';pdf.disabled=true;try{const {gerarOrcamentoPdf}=await import('./orcamento-pdf.mjs?v=20261211');const bytes=await gerarOrcamentoPdf({db,company,orcamento:o});
    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`orcamento-${String(mm.numero).padStart(5,'0')}-${mm.placa}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);celebrar('Orçamento gerado!','PDF baixado · '+mm.placa);}
    catch(e){erro.textContent='Não foi possível gerar o PDF: '+e.message;}finally{pdf.disabled=false;}};
   acoes.append(pdf);
@@ -777,6 +844,6 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    else if(e.value!==c.valor&&(e.tagName!=='SELECT'||[...e.options].some(op=>op.value===c.valor))){e.value=c.valor;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));}}
   const voltar=()=>{t.sc.scrollTop=t.topo;};voltar();requestAnimationFrame(voltar);setTimeout(voltar,350);}
  async function recarregar(msg){const t=salvarTela();await carregar();body.replaceChildren();desenhar();restaurarTela(t);status.textContent=msg||'';}
- function desenhar(){({manutencoes:abaManutencoes,entrada:abaEntrada,notas:abaNotas,saida:abaSaida,fotos:abaFotos,estoque:abaEstoque,clientes:abaClientes,aprovacoes:abaAprovacoes,financeiro:abaFinanceiro,movimentos:abaMovimentos,servicos:abaServicos}[secao]||abaManutencoes)();}
+ function desenhar(){({manutencoes:abaManutencoes,entrada:abaEntrada,notas:abaNotas,saida:abaSaida,fotos:abaFotos,estoque:abaEstoque,clientes:abaClientes,aprovacoes:abaAprovacoes,financeiro:abaFinanceiro,receber:abaReceber,movimentos:abaMovimentos,servicos:abaServicos}[secao]||abaManutencoes)();}
  desenhar();
 }

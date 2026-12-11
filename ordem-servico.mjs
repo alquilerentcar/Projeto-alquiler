@@ -1,5 +1,5 @@
 // Ordem de serviço da oficina: relatório de entrada, peças e serviços, relatório de saída e assinaturas.
-import {montarOrcamento} from './orcamento-core.mjs?v=20261128c';
+import {montarOrcamento} from './orcamento-core.mjs?v=20261211';
 
 export const ITENS_VISTORIA={documento:'Documento (CRLV)',estepe:'Estepe',macaco:'Macaco',chave_roda:'Chave de roda',triangulo:'Triângulo',tapetes:'Tapetes',multimidia:'Rádio / multimídia',calotas:'Calotas',painel_ok:'Painel sem luz de alerta'};
 export const COMBUSTIVEL=['Reserva (vazio)','Reserva (1/8)','1/4','Entre 1/4 e 1/2 (3/8)','1/2','Entre 1/2 e 3/4 (5/8)','3/4','Quase cheio (7/8)','Cheio'];

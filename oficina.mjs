@@ -5,8 +5,8 @@ import {lerNFe,casarItens} from './nfe-core.mjs?v=20261123b';
 import {celebrar} from './celebrar.mjs?v=20261128';
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {montarMedidor,NIVEIS,nivelDoTexto} from './combustivel-medidor.mjs?v=20261128b';
-import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261212';
-import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261212';
+import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261215';
+import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261215';
 import {paginaEtiquetas,ean13Valido,FORMATOS} from './etiqueta-core.mjs?v=20261118b';
 import {serialSuportado,portaAutorizada,conectarImpressora,imprimirSerial} from './impressora-serial.mjs?v=20261118';
 const FORMATO_USB='usb';
@@ -690,6 +690,14 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
     salvar.disabled=true;try{await rpc('oficina_veiculo_cliente_salvar',{p_empresa:company.id,p_id:c.id||null,p_dados:{placa:m.placa,marca:c.marca,modelo:c.modelo||o.manutencao.veiculo,ano:c.ano,cor:c.cor,proprietario_nome:nome.value,proprietario_documento:d,telefone:tel.value,email:em.value}});
      await orcamento(m);status.textContent='Dados do cliente salvos.';}catch(e){er.textContent=e.message;salvar.disabled=false;}};};
   return box;}
+ // ---------- Cliente de fora: desconto no orçamento ----------
+ function descontoBox(o,m){const box=el('div',null,'ofi-linha'),v=input(),mot=input(),er=el('p',null,'ofi-erro'),atual=Number(o.totais.desconto)||0;
+  v.inputMode='decimal';v.placeholder='0,00';v.value=atual?String(atual).replace('.',','):'';mot.placeholder='Ex.: cliente antigo, negociação';mot.value=o.manutencao.desconto_motivo||'';
+  campo(box,'Desconto (R$)',v);campo(box,'Motivo do desconto',mot);const ok=btn(atual?'Mudar desconto':'Aplicar desconto','btn btn-primary');box.append(ok,er);
+  if(atual){const tirar=btn('Tirar desconto');box.append(tirar);tirar.onclick=async()=>{er.textContent='';try{await rpc('oficina_desconto_salvar',{p_empresa:company.id,p_manutencao:m.id,p_valor:0,p_motivo:null});await orcamento(m);}catch(e){er.textContent=e.message;}};}
+  ok.onclick=async()=>{er.textContent='';const d=lerValor(v.value);if(!(d>=0)){er.textContent='Informe o valor do desconto.';return;}ok.disabled=true;
+   try{await rpc('oficina_desconto_salvar',{p_empresa:company.id,p_manutencao:m.id,p_valor:d,p_motivo:mot.value});await orcamento(m);}catch(e){er.textContent=/oficina_desconto_salvar|Could not find|schema cache/i.test(e.message)?'Aplique sql/oficina_desconto.sql no Supabase.':e.message;ok.disabled=false;}};
+  return box;}
  // ---------- Cliente de fora: conta a receber ----------
  const FORMA={pix:'Pix',dinheiro:'Dinheiro',cartao:'Cartão',boleto:'Boleto',transferencia:'Transferência',outro:'Outro'};
  const dia=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
@@ -780,6 +788,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   const w=el('div',null,'table-scroll');w.append(t);box.append(w);
   const tot=el('div',null,'ofi-totais');for(const [k,v] of vista.totais){tot.append(el('span',k),el('strong',v));}box.append(tot,el('p',vista.regra+(vista.cobrado?' '+vista.cobrado:''),'section-note'));
   if(o.fora)box.append(el('p','Peças com a taxa de '+Number(o.margem_fora||0).toLocaleString('pt-BR')+'% sobre o custo (cliente de fora). Serviços pelo valor lançado.','section-note'));
+  if(o.fora&&editavel&&!o.recebivel)box.append(descontoBox(o,m));
   if(o.fora)box.append(contaReceber(o,m,st));
   // Lançar serviço (do catálogo ou avulso, interno ou de fora).
   if(editavel){
@@ -804,7 +813,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    if(!pend.length&&!lista.length)fotos.append(el('p','Nenhuma peça retirada.','section-note'));}).catch(e=>fotos.append(el('p',e.message,'ofi-erro')));
   box.append(erro);
   const acoes=el('div',null,'dialog-footer'),pdf=btn('Gerar orçamento (papel timbrado)','btn btn-primary');
-  pdf.onclick=async()=>{erro.textContent='';pdf.disabled=true;try{const {gerarOrcamentoPdf}=await import('./orcamento-pdf.mjs?v=20261212');const bytes=await gerarOrcamentoPdf({db,company,orcamento:o});
+  pdf.onclick=async()=>{erro.textContent='';pdf.disabled=true;try{const {gerarOrcamentoPdf}=await import('./orcamento-pdf.mjs?v=20261215');const bytes=await gerarOrcamentoPdf({db,company,orcamento:o});
    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`orcamento-${String(mm.numero).padStart(5,'0')}-${mm.placa}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);celebrar('Orçamento gerado!','PDF baixado · '+mm.placa);}
    catch(e){erro.textContent='Não foi possível gerar o PDF: '+e.message;}finally{pdf.disabled=false;}};
   acoes.append(pdf);

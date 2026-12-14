@@ -42,7 +42,7 @@ export function montarOrcamento(o){
   unitario:brl(l.valor_unitario),total:brl(l.total),natureza:NATUREZA[l.natureza]||l.natureza,
   locatario:r?Number(l.pct_locatario).toLocaleString('pt-BR')+'% · '+brl(l.valor_locatario):o.fora?'Cliente':'—'}));
  const t=o.totais,regra=`Corretiva: ${o.rateio.corretiva}% locatário e ${100-o.rateio.corretiva}% empresa. Preventiva: ${o.rateio.preventiva?o.rateio.preventiva+'% locatário e '+(100-o.rateio.preventiva)+'% empresa':'100% empresa'}. Batida / avaria: 100% locatário. Uso e consumo: 100% empresa.`;
- const totais=[['Peças',brl(t.pecas)],['Serviços',brl(t.servicos)],['Total da manutenção',brl(t.geral)]];
+ const desc=Number(t.desconto)||0;const totais=[['Peças',brl(t.pecas)],['Serviços',brl(t.servicos)],...(desc>0?[['Subtotal',brl(t.bruto??(Number(t.geral)+desc))],['Desconto'+(m.desconto_motivo?' ('+m.desconto_motivo+')':''),'- '+brl(desc)]]:[]),['Total da manutenção',brl(t.geral)]];
  if(r)totais.push(['Parte do locatário',brl(t.locatario)],['Parte da '+(loc?loc.nome_fantasia||loc.razao_social:'empresa'),brl(t.empresa)]);
  else if(m.cliente_externo)totais.push(['Total a pagar pelo cliente',brl(t.geral)]);
  return {titulo:'ORÇAMENTO DE MANUTENÇÃO',locadora:loc?loc.nome_fantasia||loc.razao_social:'',empresa:[o.empresa?.razao_social||o.empresa?.nome_fantasia,o.empresa?.cnpj?'CNPJ '+cnpj(o.empresa.cnpj):''].filter(Boolean).join(' · '),

@@ -22,3 +22,8 @@ assert.deepEqual(s.cliente.linhas,[]);
 const c=montarOrcamento({...base,manutencao:{...base.manutencao,cliente_externo:null}});
 assert.equal(c.cliente,null);assert.ok(c.cabecalho.some(([k])=>k==='Locatário'));
 console.log('oficina-cliente-fora ok');
+
+// Desconto: subtotal, desconto com motivo e total já descontado.
+{const d=montarOrcamento({...base,fora:true,cliente:{nome:'SUB CITRA'},manutencao:{...base.manutencao,desconto_motivo:'negociação'},totais:{pecas:0,servicos:957.5,bruto:957.5,desconto:400,geral:557.5,locatario:0,empresa:557.5}});
+ const t=Object.fromEntries(d.totais.map(([k,v])=>[k,v.replace(/\s/g,' ')]));
+ assert.equal(t['Subtotal'],'R$ 957,50');assert.equal(t['Desconto (negociação)'],'- R$ 400,00');assert.equal(t['Total da manutenção'],'R$ 557,50');assert.equal(t['Total a pagar pelo cliente'],'R$ 557,50');}

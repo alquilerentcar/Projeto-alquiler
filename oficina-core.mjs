@@ -46,3 +46,14 @@ export function converterEntrada({quantidade,porEmbalagem=false,fator=1,custo=nu
  return {quantidade:unidades,custo_unitario:custoUnit,embalagens:porEmbalagem?q:null,custo_embalagem:porEmbalagem&&custo!=null&&!Number.isNaN(custo)?Number(custo):null};
 }
 export const SITUACOES_SAIDA={manutencao:'Manutenção de carro',revenda:'Venda (revenda)',uso_consumo:'Uso e consumo',obra:'Construção em andamento',perda:'Perda / avaria',devolucao:'Devolução ao fornecedor'};
+
+// Busca de peça pelo nome (sem acento, sem maiúscula): todas as palavras digitadas precisam aparecer
+// na descrição, marca, código de barras ou código interno. Com estoque primeiro, depois em ordem alfabética.
+const semAcento=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+export function buscarPecasPorNome(produtos,texto,limite=8){
+ const palavras=semAcento(texto).split(/\s+/).filter(Boolean);if(!palavras.length||semAcento(texto).trim().length<2)return [];
+ return (produtos||[]).filter(p=>p&&p.ativo!==false&&!p.arquivado_em).filter(p=>{const alvo=semAcento([p.descricao,p.marca,p.codigo_barras,p.codigo_interno,p.aplicacao].filter(Boolean).join(' '));return palavras.every(w=>alvo.includes(w));})
+  .sort((a,b)=>(Number(b.saldo)>0)-(Number(a.saldo)>0)||String(a.descricao).localeCompare(String(b.descricao),'pt-BR')).slice(0,limite);
+}
+// O que cada tipo da peça significa na retirada para um carro.
+export const NATUREZAS_SAIDA=[['corretiva','Corretiva'],['preventiva','Preventiva'],['avaria','Batida / avaria (100% locatário)'],['uso_consumo','Uso e consumo (100% empresa)']];

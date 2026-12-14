@@ -1,4 +1,4 @@
-import {lerQuantidade,lerValor,normalizarCodigo,adicionarItem,conferirItens,itensSaida,fmtQtd,rotuloManutencao,converterEntrada,SITUACOES_SAIDA} from './oficina-core.mjs?v=20261124';
+import {lerQuantidade,lerValor,normalizarCodigo,adicionarItem,conferirItens,itensSaida,fmtQtd,rotuloManutencao,converterEntrada,SITUACOES_SAIDA,buscarPecasPorNome} from './oficina-core.mjs?v=20261212';
 const brl=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 import {paginaEtiquetas,FORMATOS} from './etiqueta-core.mjs?v=20261118b';
 import {imprimirSerial} from './impressora-serial.mjs?v=20261118';
@@ -29,7 +29,8 @@ export async function mountPdv({db,company,host}){
  const corpo=el('div',null,'pdv-corpo'),esq=el('section',null,'pdv-esq'),dir=el('aside',null,'pdv-dir');corpo.append(esq,dir);
  const scan=el('input');scan.className='pdv-scan';scan.type='text';scan.autocomplete='off';scan.setAttribute('aria-label','Leitor de código de barras');
  const aviso=el('p',null,'pdv-aviso');aviso.setAttribute('role','status');aviso.setAttribute('aria-live','polite');
- const lista=el('div',null,'pdv-lista');esq.append(scan,aviso,lista);
+ const sugestoes=el('div',null,'pdv-sugestoes');sugestoes.setAttribute('aria-label','Peças encontradas pelo nome');
+ const lista=el('div',null,'pdv-lista');esq.append(scan,sugestoes,aviso,lista);
  const overlay=el('div',null,'pdv-overlay');overlay.hidden=true;
  app.append(topo,corpo,overlay);
  setInterval(()=>{relogio.textContent=new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Manaus'});},1000);
@@ -62,8 +63,8 @@ export async function mountPdv({db,company,host}){
    if(modo==='entrada'){const lt=el('input');lt.className='pdv-lote';lt.placeholder=i.produto.controla_lote?'Lote (obrigatório)':'Lote';lt.value=i.lote||'';lt.setAttribute('aria-label','Lote de '+i.produto.descricao);lt.oninput=()=>{i.lote=lt.value;};row.append(lt);
     const mc=el('input');mc.className='pdv-lote';mc.placeholder='Marca';if(i.marca==null)i.marca=i.produto.marca||'';mc.value=i.marca;mc.setAttribute('aria-label','Marca de '+i.produto.descricao);mc.oninput=()=>{i.marca=mc.value;};row.append(mc);
     if(i.produto.ultimo_custo!=null)row.append(el('small',`Última compra: ${brl(i.produto.ultimo_custo)} por ${i.produto.unidade}${i.produto.ultimo_fornecedor?' · '+i.produto.ultimo_fornecedor:''}`,'pdv-calc'));}
-   if(modo==='retirada'&&destino==='manutencao'){const NOME={corretiva:'CORRETIVA',preventiva:'PREVENTIVA',avaria:'BATIDA / AVARIA'},nat=btn(NOME[i.natureza||carro?.tipo]||'CORRETIVA','pdv-nat');nat.setAttribute('aria-label','Corretiva, preventiva ou avaria · '+i.produto.descricao);
-    nat.onclick=()=>{const atual=i.natureza||carro?.tipo||'corretiva';i.natureza={corretiva:'preventiva',preventiva:'avaria',avaria:'corretiva'}[atual]||'corretiva';desenharLista();};row.append(nat);
+   if(modo==='retirada'&&destino==='manutencao'){const NOME={corretiva:'CORRETIVA',preventiva:'PREVENTIVA',avaria:'BATIDA / AVARIA',uso_consumo:'USO E CONSUMO'},nat=btn(NOME[i.natureza||carro?.tipo]||'CORRETIVA','pdv-nat');nat.setAttribute('aria-label','Corretiva, preventiva, avaria ou uso e consumo · '+i.produto.descricao);
+    nat.onclick=()=>{const atual=i.natureza||carro?.tipo||'corretiva';i.natureza={corretiva:'preventiva',preventiva:'avaria',avaria:'uso_consumo',uso_consumo:'corretiva'}[atual]||'corretiva';desenharLista();};row.append(nat);
     }
    if(modo==='retirada'&&i.quantidade>Number(i.produto.saldo))row.classList.add('pdv-falta');
    const x=btn('✕','pdv-tirar');x.setAttribute('aria-label','Tirar '+i.produto.descricao);x.onclick=()=>{itens.splice(itens.indexOf(i),1);desenharLista();};row.append(x);
@@ -94,11 +95,19 @@ export async function mountPdv({db,company,host}){
  function escolherCarro(m){carro=m;avisar('Carro '+m.placa+' escolhido. Agora passe o leitor nas peças.');desenharDireita();desenharLista();scan.focus();}
 
  function trocarModo(novo){if(ocupado)return;modo=novo;destino='manutencao';destinoDesc.value='';itens=[];carro=null;operacao=crypto.randomUUID();motivo.value=nf.value=forn.value='';bRet.classList.toggle('ativo',modo==='retirada');bEnt.classList.toggle('ativo',modo==='entrada');app.dataset.modo=modo;
-  scan.placeholder=modo==='retirada'?'RETIRADA · passe o leitor (ou digite a placa do carro)':'ENTRADA · passe o leitor na peça';aviso.textContent='';desenharDireita();desenharLista();scan.focus();}
+  limparSug();scan.placeholder=modo==='retirada'?'RETIRADA · passe o leitor, digite a placa do carro ou o NOME da peça':'ENTRADA · passe o leitor na peça';aviso.textContent='';desenharDireita();desenharLista();scan.focus();}
  bRet.onclick=()=>trocarModo('retirada');bEnt.onclick=()=>trocarModo('entrada');
 
  // ---------- Leitura ----------
- scan.addEventListener('keydown',async e=>{if(e.key!=='Enter')return;e.preventDefault();const codigo=normalizarCodigo(scan.value);scan.value='';if(!codigo)return;
+ // Busca pelo nome da peça (na retirada, depois de escolher o carro ou o destino): clique na peça certa ou Enter na primeira.
+ let achadas=[];const limparSug=()=>{achadas=[];sugestoes.replaceChildren();};
+ const buscaNome=()=>modo==='retirada'&&(destino!=='manutencao'||carro)&&/[a-zà-ú]/i.test(scan.value)&&/\s|[a-zà-ú]{3}/i.test(scan.value);
+ function pegar(p){scan.value='';limparSug();if(Number(p.saldo)<=0)return avisar(p.descricao+' está SEM ESTOQUE.',false);adicionarItem(itens,p);desenharLista();const i=itens.find(x=>x.produto.id===p.id);
+  if(i.quantidade>Number(p.saldo))avisar(`${p.descricao}: só tem ${fmtQtd(p.saldo)} em estoque.`,false);else avisar(`${p.descricao} · ${fmtQtd(i.quantidade)} ${p.unidade}`);scan.focus();}
+ scan.addEventListener('input',()=>{if(!buscaNome()){limparSug();return;}achadas=buscarPecasPorNome(painel.produtos,scan.value);sugestoes.replaceChildren();
+  if(!achadas.length){sugestoes.append(el('p','Nenhuma peça com esse nome.','pdv-vazio'));return;}
+  for(const p of achadas){const b=btn('','pdv-sugestao');b.append(el('strong',p.descricao),el('span',[p.marca,'estoque: '+fmtQtd(p.saldo)+' '+(p.unidade||'')].filter(Boolean).join(' · ')));b.onclick=()=>pegar(p);sugestoes.append(b);}});
+ scan.addEventListener('keydown',async e=>{if(e.key!=='Enter')return;e.preventDefault();if(buscaNome()&&achadas.length)return pegar(achadas[0]);const codigo=normalizarCodigo(scan.value);scan.value='';limparSug();if(!codigo)return;
   if(modo==='retirada'&&destino==='manutencao'&&!carro){const m=abertas().find(x=>placaLimpa(x.placa)===placaLimpa(codigo));if(m)return escolherCarro(m);if(pareceplaca(codigo))return atendimento(placaLimpa(codigo));return avisar('Escolha o carro antes de ler as peças.',false);}
   try{const p=await rpc('oficina_produto_buscar',{p_empresa:company.id,p_codigo:codigo});
    if(!p){if(modo==='entrada')return cadastro(codigo);return avisar('Peça '+codigo+' não cadastrada. Dê entrada nela primeiro.',false);}

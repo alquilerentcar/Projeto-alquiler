@@ -34,6 +34,7 @@ const menu=`
       <a class="menu-link${active('clientes.html')}" href="clientes.html">Clientes</a><a class="menu-link${active('fornecedores.html')}" href="fornecedores.html">Fornecedores</a><a class="menu-link${active('carros.html')}" href="carros.html">Veículos</a><a class="menu-link${active('modelos-contrato.html')}" href="modelos-contrato.html">Modelos de documentos</a><a class="menu-link${active('certificados.html')}" href="certificados.html">Certificados digitais</a>
     </div></details>
     <a class="menu-link${active('frota.html')}" href="frota.html">${icon('▣')}<span>Frotas e ocupações</span></a>
+    <a class="menu-link${active('agenda.html')}" href="agenda.html">${icon('▤')}<span>Agenda</span></a>
     <a class="menu-link${active('rastreadores.html')}" href="rastreadores.html">${icon('◎')}<span>Rastreadores</span></a>
     <a class="menu-link${active('historico.html')}" href="/historico">${icon('▤')}<span>Históricos</span></a>
     <a class="menu-link${active('locacoes.html')}" href="locacoes.html">${icon('▤')}<span>Locações</span></a>

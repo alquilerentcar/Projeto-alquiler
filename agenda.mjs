@@ -26,7 +26,7 @@ export const dataBr=s=>s?s.split('-').reverse().join('/'):'';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const btn=(text,cls='btn btn-quiet')=>{const b=el('button',text,cls);b.type='button';return b;};
 
-export async function mountAgenda({db,host,toast=()=>{}}){
+export async function mountAgenda({db,host,company=null,toast=()=>{}}){
  const hoje=hojeManaus();let ano=Number(hoje.slice(0,4)),mes=Number(hoje.slice(5,7))-1,diaSel=hoje,dados={eventos:[],empresas:[],responsaveis:[]};
  const ativos=new Set(Object.keys(CATEGORIAS));let resp='',frota=[];
  // Carros da frota para escolher a placa no agendamento.
@@ -36,9 +36,9 @@ export async function mountAgenda({db,host,toast=()=>{}}){
  host.replaceChildren();const wrap=el('div',null,'agenda');host.append(wrap);
  const topo=el('div',null,'ag-topo'),ant=btn('‹','btn btn-quiet ag-nav'),prox=btn('›','btn btn-quiet ag-nav'),hojeB=btn('Hoje'),titulo=el('h2',null,'ag-titulo');
  ant.setAttribute('aria-label','Mês anterior');prox.setAttribute('aria-label','Próximo mês');
- const novo=btn('＋ Agendar','btn btn-primary'),reg=btn('＋ Registro do dia','btn btn-quiet');
+ const novo=btn('＋ Agendar','btn btn-primary'),reg=btn('＋ Registro do dia','btn btn-quiet'),pdfB=btn('Relatório (papel timbrado)','btn btn-quiet');
  const selResp=el('select');selResp.setAttribute('aria-label','Responsável');
- topo.append(ant,titulo,prox,hojeB,selResp,reg,novo);
+ topo.append(ant,titulo,prox,hojeB,selResp,pdfB,reg,novo);
  const legenda=el('div',null,'ag-legenda');legenda.setAttribute('aria-label','Mostrar no calendário');
  const status=el('p',null,'section-note');status.setAttribute('aria-live','polite');
  const corpo=el('div',null,'ag-corpo'),grade=el('div',null,'ag-grade'),lado=el('aside',null,'ag-dia panel');corpo.append(grade,lado);
@@ -81,6 +81,23 @@ export async function mountAgenda({db,host,toast=()=>{}}){
  async function mudar(e,st){try{await rpc('agenda_status',{p_id:e.item_id,p_status:st});toast(st==='feito'?'Marcado como feito.':st==='cancelado'?'Agendamento cancelado.':'Voltou para pendente.');await carregar();}catch(err){toast(err.message,true);}}
 
  const dlg=el('dialog',null,'ag-dialog');document.body.append(dlg);
+ // Relatório em papel timbrado: período (até 62 dias), o que mostrar (as categorias marcadas) e o responsável escolhido.
+ function relatorio(){dlg.replaceChildren();const f=el('form',null,'ag-form');f.append(el('h2','Relatório da agenda'),el('p','Sai em PDF no papel timbrado, como uma planilha. Usa os tipos marcados na legenda e o responsável escolhido.','section-note'));
+  const campo=(rot,inp)=>{const l=el('label');l.append(el('span',rot),inp);f.append(l);return inp;};const g=gradeDoMes(ano,mes),pri=g.find(d=>d.doMes).data,ult=[...g].reverse().find(d=>d.doMes).data;
+  const de=campo('De',el('input'));de.type='date';de.value=pri;const ate=campo('Até',el('input'));ate.type='date';ate.value=ult;
+  const so=campo('Mostrar',el('select'));for(const [v,l] of [['tela','O que está marcado na legenda'],['agenda','Só agendamentos e registros do dia'],['tudo','Tudo']]){const o=el('option',l);o.value=v;so.append(o);}
+  const erro=el('p',null,'ofi-erro'),bar=el('div',null,'ag-acoes'),ok=el('button','Gerar PDF','btn btn-primary'),cx=btn('Fechar');ok.type='submit';cx.onclick=()=>dlg.close();bar.append(cx,ok);f.append(erro,bar);
+  f.onsubmit=async ev=>{ev.preventDefault();erro.textContent='';const dias=(new Date(ate.value)-new Date(de.value))/864e5;if(!(dias>=0&&dias<=62)){erro.textContent='Escolha um período de até 62 dias.';return;}ok.disabled=true;ok.textContent='Gerando…';
+   try{const r=await rpc('agenda_eventos',{p_de:de.value,p_ate:ate.value});const {gerarAgendaPdf,linhasAgendaPdf}=await import('./agenda-pdf.mjs?v=20261214');
+    const cats=so.value==='tudo'?null:so.value==='agenda'?new Set(['agendado','registro']):ativos;
+    const evs=(r.eventos||[]).filter(e=>(!cats||cats.has(e.categoria))&&(!resp||(resp==='-'?!e.responsavel:e.responsavel===resp)));
+    const pend=evs.filter(e=>e.categoria==='agendado'&&e.status==='agendado').length,feitos=evs.filter(e=>e.categoria==='agendado'&&e.status==='feito').length;
+    const filtro=['Mostrando: '+(so.value==='tudo'?'tudo':so.value==='agenda'?'agendamentos e registros':[...ativos].map(k=>CATEGORIAS[k].nome.toLowerCase()).join(', ')),resp?'responsável: '+(resp==='-'?'sem responsável':resp):''].filter(Boolean).join(' · ');
+    const bytes=await gerarAgendaPdf({db,company:company||{},linhas:linhasAgendaPdf(evs,CATEGORIAS,TIPOS),periodo:dataBr(de.value)+' a '+dataBr(ate.value),filtro,resumo:[`Agendamentos: ${pend} pendente(s) · ${feitos} feito(s)`]});
+    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`agenda-${de.value}-a-${ate.value}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    dlg.close();toast('Relatório da agenda gerado.');}
+   catch(err){erro.textContent=err.message;}finally{ok.disabled=false;ok.textContent='Gerar PDF';}};
+  dlg.append(f);dlg.showModal();}
  function formulario(e={}){const reg=e.tipo==='registro'||e.subtipo==='registro';dlg.replaceChildren();const f=el('form',null,'ag-form');f.method='dialog';
   f.append(el('h2',e.item_id?'Editar':reg?'Registro do dia':'Agendar'));
   const campo=(rot,inp)=>{const l=el('label');l.append(el('span',rot),inp);f.append(l);return inp;};
@@ -106,6 +123,7 @@ export async function mountAgenda({db,host,toast=()=>{}}){
 
  ant.onclick=()=>{mes--;if(mes<0){mes=11;ano--;}carregar();};prox.onclick=()=>{mes++;if(mes>11){mes=0;ano++;}carregar();};
  hojeB.onclick=()=>{ano=Number(hoje.slice(0,4));mes=Number(hoje.slice(5,7))-1;diaSel=hoje;carregar();};
+ pdfB.onclick=()=>relatorio();
  novo.onclick=()=>formulario({data:diaSel});reg.onclick=()=>formulario({data:diaSel,tipo:'registro'});
  await Promise.all([carregarFrota(),carregar()]);
 }

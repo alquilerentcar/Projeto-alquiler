@@ -9,6 +9,8 @@ await requireAuth(db);
 bindLogout(db);
 const $ = (selector) => document.querySelector(selector);
 const page = document.body.dataset.page;
+// Responsáveis do ADM pelos carros (multas, manutenção e revisão).
+const RESPONSAVEIS=['Augusto','Leonardo','Marcos Paulo'];
 const state = { cars: [], editing: null, periods: [], rentals: [], occupations: [], clients: [], verified:false,readings:[],kmError:false };
 const company=window.alquilerContext.company;
 let toastTimer;
@@ -57,13 +59,13 @@ async function loadCars(force = true) {
  if(catalog.error){$('#cars-count').textContent='Falha ao carregar';return toast(errorText(catalog.error),true);}
  state.readings=km.data||[];state.kmError=!!km.error;state.periods=panel.data?.periodos||[];state.clients=panel.data?.clientes||[];state.rentals=rentals.data||[];state.occupations=occupations.data||[];state.verified=![panel,rentals,occupations].some(r=>r.error);
  const cars=new Map((catalog.data||[]).map(c=>[c.id,c]));for(const car of panel.data?.carros||[]){if(cars.has(car.id)||state.periods.some(p=>p.carro_id===car.id&&!p.fim)||state.rentals.some(r=>r.carro_id===car.id)||state.occupations.some(r=>r.carro_id===car.id))cars.set(car.id,car);}
- state.cars=[...cars.values()].sort((a,b)=>a.placa.localeCompare(b.placa));renderCars();
+ state.cars=[...cars.values()].sort((a,b)=>a.placa.localeCompare(b.placa));montarFiltroResponsavel();renderCars();
  $('#cars-availability-note').textContent=state.verified?'Disponíveis: veículos marcados como disponíveis, sem locatário, locação ativa ou período de manutenção/indisponibilidade.':'Não foi possível conferir todas as ocupações. A disponibilidade não está confirmada. '+[panel,rentals,occupations].filter(r=>r.error).map(r=>r.error.message).join(' · ');
 }
 function renderCars() {
   const search = $("#cars-search").value.trim().toLocaleLowerCase("pt-BR");
-  const status = $("#cars-status").value;
-  const rows = state.cars.filter((row) => (status === "todos" || situation(row).status === status) && [row.placa, row.marca, row.modelo, row.proprietario_nome, situation(row).person, state.clients.find(c=>c.id===situation(row).clientId)?.nome].join(" ").toLocaleLowerCase("pt-BR").includes(search));
+  const status = $("#cars-status").value, resp = $("#cars-resp")?.value || "";
+  const rows = state.cars.filter((row) => (status === "todos" || situation(row).status === status) && (!resp || (resp === "-" ? !row.responsavel_adm : row.responsavel_adm === resp)) && [row.placa, row.marca, row.modelo, row.proprietario_nome, row.responsavel_adm, situation(row).person, state.clients.find(c=>c.id===situation(row).clientId)?.nome].join(" ").toLocaleLowerCase("pt-BR").includes(search));
   $("#cars-total").textContent = state.cars.length;
   $("#cars-available").textContent = state.cars.filter((r) => situation(r).status === "Disponível").length;
   $("#cars-rented").textContent = state.cars.filter((r) => situation(r).status === "Locado").length;
@@ -83,6 +85,7 @@ const carsGrid=page==='carros'&&$('#cars-body')?tabelaPadrao({id:'veiculos',arqu
   {k:'cor',t:'Cor',valor:r=>r.cor||''},
   {k:'km',t:'KM atual',num:true,valor:r=>{const k=vehicleMileage(r,state.readings,state.occupations).km;return k==null?(state.kmError?'Consulta indisponível':'Não informado'):Number(k).toLocaleString('pt-BR')+' km';},ordem:r=>{const k=vehicleMileage(r,state.readings,state.occupations).km;return k==null?null:Number(k);}},
   {k:'km_data',t:'Data do KM',valor:r=>{const d=vehicleMileage(r,state.readings,state.occupations).date;return d?new Date(d).toLocaleDateString('pt-BR',{timeZone:'America/Manaus'}):'';},ordem:r=>vehicleMileage(r,state.readings,state.occupations).date||null},
+  {k:'responsavel',t:'Responsável (ADM)',valor:r=>r.responsavel_adm||'Sem responsável',classe:r=>r.responsavel_adm?'':'tp-laranja'},
   {k:'proprietario',t:'Proprietário',valor:r=>r.proprietario_nome||''},
   {k:'prop_doc',t:'Documento do proprietário',valor:r=>r.proprietario_documento||'',oculta:true},
   {k:'diaria',t:'Diária',num:true,valor:r=>r.valor_diaria==null?'':money(r.valor_diaria),ordem:r=>r.valor_diaria==null?null:Number(r.valor_diaria)},
@@ -95,11 +98,17 @@ const carsGrid=page==='carros'&&$('#cars-body')?tabelaPadrao({id:'veiculos',arqu
   {k:'obs',t:'Observações',valor:r=>r.observacoes||'',oculta:true}],
  acoes:row=>carButtons(row,openCar)}):null;
 if(carsGrid){const old=$('#cars-body').closest('.table-scroll');old.replaceWith(carsGrid.el);}
+// Campo e filtro do responsável criados aqui (o HTML da página não precisa mudar).
+function opcoesResponsavel(sel,extra=[]){for(const [v,l] of extra){const o=document.createElement('option');o.value=v;o.textContent=l;sel.append(o);}const nomes=[...new Set([...RESPONSAVEIS,...state.cars.map(c=>c.responsavel_adm).filter(Boolean)])];for(const n of nomes){const o=document.createElement('option');o.value=n;o.textContent=n;sel.append(o);}}
+function montarResponsavel(){const form=$("#car-form");if(!form||form.elements.namedItem('responsavel_adm'))return;const ref=form.elements.namedItem('localizacao')?.closest('label');if(!ref)return;
+ const l=document.createElement('label'),s=document.createElement('span'),sel=document.createElement('select');s.textContent='Responsável do ADM (multas, manutenção e revisão)';sel.name='responsavel_adm';opcoesResponsavel(sel,[['','Sem responsável']]);l.append(s,sel);ref.before(l);}
+function montarFiltroResponsavel(){const st=$("#cars-status");if(!st||$("#cars-resp"))return;const l=document.createElement('label'),s=document.createElement('span'),sel=document.createElement('select');sel.id='cars-resp';s.textContent='Responsável';opcoesResponsavel(sel,[['','Todos'],['-','Sem responsável']]);
+ const fixo=new URLSearchParams(location.search).get('responsavel');if(fixo)sel.value=fixo;sel.addEventListener('change',renderCars);l.append(s,sel);const alvo=st.closest('label')||st;alvo.after(l);}
 function openCar(row = null) {
   state.editing = row?.id || null;
   const form = $("#car-form"); form.reset();
   $("#car-dialog-title").textContent = row ? "Editar carro" : "Novo carro";
-  if (row) for (const field of ["proprietario_nome", "proprietario_documento", "localizacao", "placa", "situacao", "marca", "modelo", "ano", "cor", "renavam", "chassi", "valor_diaria", "caucao", "observacoes"]) form.elements.namedItem(field).value = row[field] ?? "";
+  if (row) montarResponsavel();for (const field of ["responsavel_adm", "proprietario_nome", "proprietario_documento", "localizacao", "placa", "situacao", "marca", "modelo", "ano", "cor", "renavam", "chassi", "valor_diaria", "caucao", "observacoes"]) form.elements.namedItem(field).value = row[field] ?? "";
   const selected=form.elements.namedItem('situacao');selected.disabled=!!row&&situation(row).locked;const note=$('#car-operation-note');note.textContent=selected.disabled?'Situação atual: '+situation(row).status+'. Altere a ocupação na Frota ou encerre a locação; editar o cadastro não libera este veículo.':'';updateDescriptionArea(row?situation(row).status:form.elements.namedItem('situacao').value);$('#car-dialog').showModal();
 }
 async function saveCar(event) {
@@ -107,7 +116,7 @@ async function saveCar(event) {
   const form = event.currentTarget;
   const placa = value(form, "placa").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(placa)) return toast("Informe uma placa válida com 7 caracteres.", true);
-  const payload = { proprietario_nome: nullable(form, "proprietario_nome"), proprietario_documento: nullable(form, "proprietario_documento"), localizacao: nullable(form, "localizacao"), placa, situacao: value(form, "situacao"), marca: nullable(form, "marca"), modelo: nullable(form, "modelo"), ano: nullable(form, "ano") ? Number(value(form, "ano")) : null, cor: nullable(form, "cor"), renavam: nullable(form, "renavam"), chassi: nullable(form, "chassi"), valor_diaria: nullable(form, "valor_diaria") ? Number(value(form, "valor_diaria")) : null, caucao: nullable(form, "caucao") ? Number(value(form, "caucao")) : null, observacoes: nullable(form, "observacoes") };
+  const payload = { responsavel_adm: form.elements.namedItem("responsavel_adm")?.value || null, proprietario_nome: nullable(form, "proprietario_nome"), proprietario_documento: nullable(form, "proprietario_documento"), localizacao: nullable(form, "localizacao"), placa, situacao: value(form, "situacao"), marca: nullable(form, "marca"), modelo: nullable(form, "modelo"), ano: nullable(form, "ano") ? Number(value(form, "ano")) : null, cor: nullable(form, "cor"), renavam: nullable(form, "renavam"), chassi: nullable(form, "chassi"), valor_diaria: nullable(form, "valor_diaria") ? Number(value(form, "valor_diaria")) : null, caucao: nullable(form, "caucao") ? Number(value(form, "caucao")) : null, observacoes: nullable(form, "observacoes") };
   if(state.editing&&form.elements.namedItem('situacao').disabled)delete payload.situacao;else payload.situacao_confirmada_em=new Date().toISOString();const button = $('#save-car');button.disabled = true;
   const query = state.editing ? db.from("carros").update(payload).eq("id", state.editing) : db.from("carros").insert(payload);
   const { error } = await query;

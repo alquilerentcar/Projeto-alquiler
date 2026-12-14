@@ -1,12 +1,12 @@
 import {escolherVinculoCobranca} from './oficina-cobranca.mjs?v=20261203';
 import {carregarBaseOficina} from './oficina-carregamento.mjs?v=20261203';
-import {lerQuantidade,lerValor,normalizarCodigo,adicionarItem,situacaoEstoque,conferirItens,itensEntrada,itensSaida,fmtQtd,STATUS,rotuloManutencao,SITUACOES_SAIDA} from './oficina-core.mjs?v=20261124';
+import {lerQuantidade,lerValor,normalizarCodigo,adicionarItem,situacaoEstoque,conferirItens,itensEntrada,itensSaida,fmtQtd,STATUS,rotuloManutencao,SITUACOES_SAIDA,buscarPecasPorNome,NATUREZAS_SAIDA} from './oficina-core.mjs?v=20261212';
 import {lerNFe,casarItens} from './nfe-core.mjs?v=20261123b';
 import {celebrar} from './celebrar.mjs?v=20261128';
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261130';
 import {montarMedidor,NIVEIS,nivelDoTexto} from './combustivel-medidor.mjs?v=20261128b';
-import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261211';
-import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261211';
+import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261212';
+import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261212';
 import {paginaEtiquetas,ean13Valido,FORMATOS} from './etiqueta-core.mjs?v=20261118b';
 import {serialSuportado,portaAutorizada,conectarImpressora,imprimirSerial} from './impressora-serial.mjs?v=20261118';
 const FORMATO_USB='usb';
@@ -30,7 +30,7 @@ const DESTINO={manutencao:'Carro (manutenção)',uso_consumo:'Uso e consumo',obr
 
 // Oficina: manutenções dos carros, entrada e saída de peças pelo leitor de código de barras e estoque.
 export async function mountOficina({db,company,host,admin,secao='manutencoes',params=new URLSearchParams()}){
- if(!document.querySelector('#oficina-styles')){const st=el('link');st.id='oficina-styles';st.rel='stylesheet';st.href='/oficina.css?v=20261203';document.head.append(st);}
+ if(!document.querySelector('#oficina-styles')){const st=el('link');st.id='oficina-styles';st.rel='stylesheet';st.href='/oficina.css?v=20261212';document.head.append(st);}
  host.replaceChildren();const wrap=el('div');wrap.id='oficina';host.append(wrap);
  const tabs=el('nav',null,'ofi-tabs');tabs.setAttribute('aria-label','Áreas da oficina');
  for(const [k,l] of ABAS){const a=el('a',l);a.href='oficina.html?secao='+k;if(k===secao)a.setAttribute('aria-current','page');tabs.append(a);}
@@ -86,10 +86,18 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
  }
 
  // Leitor de código de barras: campo sempre focado; Enter procura a peça.
- function leitor(onPeca){
+ function leitor(onPeca,{porNome=false}={}){
   const box=el('div',null,'ofi-linha'),scan=input('search');scan.className='ofi-scan';scan.placeholder='Passe o leitor ou digite o código e aperte Enter';scan.setAttribute('aria-label','Código de barras');scan.autocomplete='off';
   const msg=el('p',null,'section-note');box.append(scan);
-  scan.addEventListener('keydown',async e=>{if(e.key!=='Enter')return;e.preventDefault();const codigo=normalizarCodigo(scan.value);scan.value='';if(!codigo)return;
+  // Busca pelo nome: ao digitar letras, mostra as peças parecidas; um clique (ou Enter na primeira) adiciona.
+  const sug=el('div',null,'ofi-sugestoes');sug.setAttribute('role','listbox');sug.setAttribute('aria-label','Peças encontradas pelo nome');let achadas=[];
+  const limparSug=()=>{achadas=[];sug.replaceChildren();};
+  if(porNome){scan.placeholder='Passe o leitor, digite o código ou o NOME da peça';scan.setAttribute('aria-label','Código de barras ou nome da peça');box.append(sug);
+   scan.addEventListener('input',()=>{const t=scan.value;if(!/[a-zà-ú]/i.test(t)){limparSug();return;}achadas=buscarPecasPorNome(painel.produtos,t);sug.replaceChildren();
+    if(!achadas.length){sug.append(el('p','Nenhuma peça com esse nome.','section-note'));return;}
+    for(const p of achadas){const b=btn('','btn btn-quiet ofi-sugestao');b.setAttribute('role','option');b.append(el('strong',p.descricao),el('span',' · '+[p.marca,p.codigo_barras||p.codigo_interno].filter(Boolean).join(' · ')+' · em estoque: '+fmtQtd(p.saldo)+' '+(p.unidade||'')));
+     b.onclick=async()=>{scan.value='';limparSug();msg.textContent='';await onPeca(p,p.descricao);scan.focus();};sug.append(b);}});}
+  scan.addEventListener('keydown',async e=>{if(e.key!=='Enter')return;e.preventDefault();if(porNome&&achadas.length&&/[a-zà-ú]/i.test(scan.value)){const p=achadas[0];scan.value='';limparSug();msg.textContent='';await onPeca(p,p.descricao);scan.focus();return;}const codigo=normalizarCodigo(scan.value);scan.value='';limparSug();if(!codigo)return;
    msg.textContent='Procurando '+codigo+'…';
    try{const p=await rpc('oficina_produto_buscar',{p_empresa:company.id,p_codigo:codigo});msg.textContent='';await onPeca(p,codigo);}catch(err){msg.textContent=err.message;}
    scan.focus();});
@@ -102,7 +110,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    for(const i of itens){const r=el('tr'),q=input();q.inputMode='decimal';q.value=fmtQtd(i.quantidade);q.setAttribute('aria-label','Quantidade de '+i.produto.descricao);q.oninput=()=>{i.quantidade=lerQuantidade(q.value);};
     const estoque=el('td',fmtQtd(i.produto.saldo)+' '+i.produto.unidade);if(saida&&Number(i.produto.saldo)<=0)estoque.className='ofi-alerta';
     r.append(el('td',i.produto.descricao+(i.produto.marca?' · '+i.produto.marca:'')),el('td',i.produto.codigo_barras||i.produto.codigo_interno||'—'),estoque);const tq=el('td');tq.append(q);r.append(tq);
-    const extra=el('td');if(saida){const s=el('select');for(const [v,l] of [['','Igual à manutenção'],['corretiva','Corretiva'],['preventiva','Preventiva'],['avaria','Batida / avaria (100% locatário)']]){const o=el('option',l);o.value=v;s.append(o);}s.value=i.natureza||'';s.setAttribute('aria-label','Corretiva ou preventiva · '+i.produto.descricao);s.onchange=()=>{i.natureza=s.value||null;};extra.append(s);}
+    const extra=el('td');if(saida){const s=el('select');for(const [v,l] of [['','Igual à manutenção'],...NATUREZAS_SAIDA]){const o=el('option',l);o.value=v;s.append(o);}s.value=i.natureza||'';s.setAttribute('aria-label','Corretiva ou preventiva · '+i.produto.descricao);s.onchange=()=>{i.natureza=s.value||null;};extra.append(s);}
     else{const c=input();c.inputMode='decimal';c.placeholder=Number(i.produto.custo_medio)>0?String(i.produto.custo_medio).replace('.',','):'';c.value=i.custo==null?'':String(i.custo).replace('.',',');c.setAttribute('aria-label','Custo de '+i.produto.descricao);c.oninput=()=>{i.custo=lerValor(c.value);};extra.append(c);}
     const rem=btn('Tirar');rem.onclick=()=>{itens.splice(itens.indexOf(i),1);desenhar();};const tr2=el('td');tr2.append(rem);r.append(extra);
     if(!saida){const mc=input(),tm=el('td');if(i.marca==null)i.marca=i.produto.marca||'';mc.value=i.marca;mc.placeholder='Ex.: Bosch';mc.setAttribute('aria-label','Marca de '+i.produto.descricao);mc.oninput=()=>{i.marca=mc.value;};tm.append(mc);r.append(tm);}
@@ -279,7 +287,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
 
  // ---------- Saída ----------
  function abaSaida(){
-  const itens=[],sec=el('section',null,'panel');sec.append(el('h2','Retirar peça'),el('p','1) Escolha o carro. 2) Passe o leitor em cada peça, como no caixa do supermercado. 3) Informe o motivo e registre. 4) Envie a foto da peça nova funcionando e da peça antiga: só então a operação fica concluída.','section-note'));
+  const itens=[],sec=el('section',null,'panel');sec.append(el('h2','Retirar peça'),el('p','1) Escolha o carro. 2) Passe o leitor em cada peça (ou digite o nome dela e clique na peça certa). 3) Informe o motivo e registre. 4) Envie a foto da peça nova funcionando e da peça antiga: só então a operação fica concluída.','section-note'));
   const linha=el('div',null,'ofi-linha'),sel=el('select');sel.setAttribute('aria-label','Manutenção');const o0=el('option','Escolha a manutenção…');o0.value='';sel.append(o0);
   for(const m of abertas()){const o=el('option',rotuloManutencao(m)+' · '+m.motivo.slice(0,40));o.value=m.id;sel.append(o);}
   const DEST_OF={manutencao:'Carro (manutenção)',uso_consumo:'Uso e consumo',obra:'Construção em andamento',perda:'Perda / descarte'},PED={uso_consumo:'Setor ou uso (ex.: limpeza da oficina, ferramenta do box 2)',obra:'Qual obra ou construção',perda:'O que aconteceu (ex.: vazou, quebrou)'};
@@ -289,7 +297,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   const quemPaga=el('p',null,'section-note');const info=()=>{const m=abertas().find(x=>x.id===sel.value);if(dest.value!=='manutencao'){quemPaga.textContent='Sai do estoque como '+DEST_OF[dest.value].toLowerCase()+': não entra em orçamento nem é cobrado de locatário.';return;}quemPaga.textContent=!m?'':m.responsavel_nome?`Locatário responsável: ${m.responsavel_nome}. ${regraTexto()}`:'Sem locatário responsável: o custo fica com a empresa.';};sel.addEventListener('change',info);dest.onchange=()=>{const carro=dest.value==='manutencao';lCarro.hidden=!carro;lDest.hidden=carro;dd.placeholder=PED[dest.value]||'';info();};info();
   if(!abertas().length)linha.append(el('p','Nenhuma manutenção aberta. Para carro, abra uma na aba Manutenções; para uso e consumo, escolha acima.','ofi-alerta'));
   const tabela=listaPecas(itens,{saida:true});
-  const {box,scan,msg}=leitor(async(p,codigo)=>{if(!p){msg.textContent='Peça '+codigo+' não cadastrada. Cadastre na Entrada de peças.';return;}if(Number(p.saldo)<=0){msg.textContent=p.descricao+' está sem estoque.';return;}adicionarItem(itens,p);tabela.desenhar();msg.textContent=p.descricao+' · em estoque: '+fmtQtd(p.saldo)+' '+p.unidade;});
+  const {box,scan,msg}=leitor(async(p,codigo)=>{if(!p){msg.textContent='Peça '+codigo+' não cadastrada. Cadastre na Entrada de peças.';return;}if(Number(p.saldo)<=0){msg.textContent=p.descricao+' está sem estoque.';return;}adicionarItem(itens,p);tabela.desenhar();msg.textContent=p.descricao+' · em estoque: '+fmtQtd(p.saldo)+' '+p.unidade;},{porNome:true});
   const obs=el('div',null,'ofi-linha'),ob=campo(obs,'Motivo da retirada (por que a peça saiu)',input()),erro=el('p',null,'ofi-erro'),salvar=btn('Registrar saída','btn btn-primary');ob.style.minWidth='min(460px,100%)';ob.placeholder='Ex.: sensor de combustível com defeito, troca na revisão';let operacao=crypto.randomUUID();
   salvar.onclick=async()=>{erro.textContent='';
    if(dest.value!=='manutencao'){const erros=conferirItens(itens,{saida:true});if(dd.value.trim().length<3)erros.push('Informe '+(PED[dest.value]||'o destino').split(' (')[0].toLowerCase()+'.');if(erros.length){erro.textContent=erros.join(' ');return;}salvar.disabled=true;
@@ -335,7 +343,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   sec.append(grade.el);
   // Mesmo filtro da tabela vale para o relatório em PDF.
   const passa=p=>{const q=busca.value.toLocaleLowerCase('pt-BR').trim(),sit=situacaoEstoque(p);if(filtro.value==='repor'&&sit==='Normal')return false;if(filtro.value.startsWith('cat:')&&(p.categoria||'pecas')!==filtro.value.slice(4))return false;return !q||(p.descricao+' '+(p.codigo_barras||'')+' '+(p.codigo_interno||'')+' '+(p.localizacao||'')+' '+(p.marca||'')+' '+(p.ultimo_fornecedor||'')).toLocaleLowerCase('pt-BR').includes(q);};
-  rel.onclick=async()=>{rel.disabled=true;const antes=rel.textContent;rel.textContent='Gerando…';try{const {gerarEstoquePdf}=await import('./estoque-pdf.mjs?v=20261211');
+  rel.onclick=async()=>{rel.disabled=true;const antes=rel.textContent;rel.textContent='Gerando…';try{const {gerarEstoquePdf}=await import('./estoque-pdf.mjs?v=20261212');
     const filtroTxt=[filtro.options[filtro.selectedIndex]?.text,busca.value.trim()?'busca: '+busca.value.trim():''].filter(Boolean).join(' · ');
     const bytes=await gerarEstoquePdf({db,company,produtos:painel.produtos.filter(passa),categorias:CAT_ITEM,filtro:filtroTxt});
     const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`estoque-${new Date(Date.now()-4*3600000).toISOString().slice(0,10)}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Relatório do estoque gerado.';celebrar('Relatório gerado!','Estoque em PDF baixado.');}
@@ -606,7 +614,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   async function carregarMov(){erro.textContent='';ver.disabled=true;try{const [m1,m2]=await Promise.all([rpc('oficina_movimentos_relatorio',{p_empresa:company.id,p_de:de.value,p_ate:ate.value}),rpc('oficina_movimentos_cobranca',{p_empresa:company.id,p_de:de.value,p_ate:ate.value}).catch(()=>[])]);rows=m1;cob=new Map((m2||[]).map(x=>[x.id,x]));desenharMov();}catch(e){erro.textContent=e.message;}finally{ver.disabled=false;}}
   // PDF timbrado com o mesmo filtro da tela.
   pdfMov.onclick=async()=>{pdfMov.disabled=true;const antes=pdfMov.textContent;pdfMov.textContent='Gerando…';erro.textContent='';
-   try{const {gerarMovimentosPdf}=await import('./estoque-pdf.mjs?v=20261211');const v=grade.linhasNaTela(),dataBr=d=>String(d||'').split('-').reverse().join('/');
+   try{const {gerarMovimentosPdf}=await import('./estoque-pdf.mjs?v=20261212');const v=grade.linhasNaTela(),dataBr=d=>String(d||'').split('-').reverse().join('/');
     const mostra=Object.entries(marcas).filter(([,c])=>c.checked).map(([k])=>({entrada:'entradas',saida:'saídas',ajuste:'ajustes'})[k]).join(', ');
     const filtroTxt=['Mostrando: '+(mostra||'nada'),tipo.value?'saídas para '+tipo.options[tipo.selectedIndex].text.toLowerCase():'',busca.value.trim()?'busca: '+busca.value.trim():''].filter(Boolean).join(' · ');
     const bytes=await gerarMovimentosPdf({db,company,linhas:v.map(texto),periodo:dataBr(de.value)+' a '+dataBr(ate.value),filtro:filtroTxt,
@@ -778,7 +786,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    const f=el('div',null,'ofi-linha'),sv=el('select'),desc=campo(f,'Descrição do serviço',input()),cat=el('select'),nat=el('select'),q=campo(f,'Qtd',input()),val=campo(f,'Valor (R$)',input()),fora=input('checkbox'),forn=campo(f,'Quem fez (serviço de fora)',input()),add=btn('Lançar serviço','btn btn-primary');
    const o0=el('option','Serviço avulso');o0.value='';sv.append(o0);for(const s of painel.servicos){const op=el('option',s.descricao+' · '+brl(s.valor_padrao));op.value=s.id;sv.append(op);}f.prepend((()=>{const l=el('label');l.append(el('span','Catálogo'),sv);return l;})());
    for(const [k,l] of Object.entries(CATEGORIAS)){const op=el('option',l);op.value=k;cat.append(op);}campo(f,'Categoria',cat);
-   for(const [k,l] of [['',`Igual à manutenção (${NATUREZA[mm.tipo]})`],['corretiva','Corretiva'],['preventiva','Preventiva'],['avaria','Batida / avaria (100% locatário)']]){const op=el('option',l);op.value=k;nat.append(op);}campo(f,'Corretiva / preventiva',nat);
+   for(const [k,l] of [['',`Igual à manutenção (${NATUREZA[mm.tipo]})`],...NATUREZAS_SAIDA]){const op=el('option',l);op.value=k;nat.append(op);}campo(f,'Corretiva / preventiva',nat);
    const lf=el('label');lf.style.flexDirection='row';lf.style.alignItems='center';lf.append(fora,document.createTextNode(' Serviço de fora'));f.append(lf);q.value='1';q.inputMode=val.inputMode='decimal';forn.parentElement.hidden=true;fora.onchange=()=>{forn.parentElement.hidden=!fora.checked;};
    sv.onchange=()=>{const s=painel.servicos.find(x=>x.id===sv.value);if(s){desc.value=s.descricao;cat.value=s.categoria;val.value=String(s.valor_padrao).replace('.',',');}};
    f.append(add);const op=()=>crypto.randomUUID();let operacao=op();
@@ -796,7 +804,7 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
    if(!pend.length&&!lista.length)fotos.append(el('p','Nenhuma peça retirada.','section-note'));}).catch(e=>fotos.append(el('p',e.message,'ofi-erro')));
   box.append(erro);
   const acoes=el('div',null,'dialog-footer'),pdf=btn('Gerar orçamento (papel timbrado)','btn btn-primary');
-  pdf.onclick=async()=>{erro.textContent='';pdf.disabled=true;try{const {gerarOrcamentoPdf}=await import('./orcamento-pdf.mjs?v=20261211');const bytes=await gerarOrcamentoPdf({db,company,orcamento:o});
+  pdf.onclick=async()=>{erro.textContent='';pdf.disabled=true;try{const {gerarOrcamentoPdf}=await import('./orcamento-pdf.mjs?v=20261212');const bytes=await gerarOrcamentoPdf({db,company,orcamento:o});
    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})),a=el('a');a.href=url;a.download=`orcamento-${String(mm.numero).padStart(5,'0')}-${mm.placa}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);celebrar('Orçamento gerado!','PDF baixado · '+mm.placa);}
    catch(e){erro.textContent='Não foi possível gerar o PDF: '+e.message;}finally{pdf.disabled=false;}};
   acoes.append(pdf);

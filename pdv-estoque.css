@@ -45,3 +45,4 @@ body.pdv-pagina{margin:0;background:#16191f;color:#f4f5f7;font-family:Inter,Aria
 .pdv-linha2{display:flex;gap:10px;flex-wrap:wrap}.pdv-check{display:flex;align-items:center;gap:8px}
 .pdv input::placeholder,.pdv-modal input::placeholder{color:#8a93a3;opacity:1}
 .pdv-calc{color:#a6f4c5;font-size:.95rem;flex:1 1 180px}.pdv-un{font-size:1rem;padding:8px;border-radius:8px;border:1px solid #3b4252;background:#0f1115;color:#fff}.pdv-item{flex-wrap:wrap}
+.pdv-sugestoes{display:flex;flex-direction:column;gap:6px;margin:8px 0}.pdv-sugestoes:empty{display:none}.pdv-sugestao{display:flex;justify-content:space-between;gap:12px;text-align:left;padding:12px 14px;border:1px solid #c9d3ea;border-radius:10px;background:#fff;font-size:1.05rem;cursor:pointer}.pdv-sugestao:hover,.pdv-sugestao:focus-visible{background:#eef3ff;border-color:#1d3fa8}.pdv-sugestao span{color:#555;font-size:.92rem}

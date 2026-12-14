@@ -6,7 +6,7 @@ const cpf=v=>{const d=String(v||'').replace(/\D/g,'');return d.length===11?d.rep
 const cnpj=v=>{const d=String(v||'').replace(/\D/g,'');return d.length===14?d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'):d;};
 const documento=v=>{const d=String(v||'').replace(/[^0-9A-Za-z]/g,'');return d.length===11?'CPF '+cpf(d):d.length===14?'CNPJ '+cnpj(d):d?'Documento '+d:'';};
 const telefone=v=>{const d=String(v||'').replace(/\D/g,'');return d.length===11?d.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3'):d.length===10?d.replace(/(\d{2})(\d{4})(\d{4})/,'($1) $2-$3'):d;};
-export const NATUREZA={corretiva:'Corretiva',preventiva:'Preventiva',avaria:'Batida / avaria'};
+export const NATUREZA={corretiva:'Corretiva',preventiva:'Preventiva',avaria:'Batida / avaria',uso_consumo:'Uso e consumo'};
 export const CATEGORIAS={mecanica:'Mecânica',eletrica:'Elétrica',ar_condicionado:'Ar-condicionado',suspensao:'Suspensão',motor:'Motor',lavagem:'Lavagem',higienizacao:'Higienização',lanternagem:'Lanternagem',pintura:'Pintura',polimento:'Polimento'};
 // O PDF usa fontes padrão: troca caracteres que elas não desenham.
 export const seguro=t=>String(t??'').replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\x7e\xa0-\xff]/g,'');
@@ -41,7 +41,7 @@ export function montarOrcamento(o){
   quantidade:qtd(l.quantidade)+' '+(l.tipo==='peca'?l.unidade:'').trim(),
   unitario:brl(l.valor_unitario),total:brl(l.total),natureza:NATUREZA[l.natureza]||l.natureza,
   locatario:r?Number(l.pct_locatario).toLocaleString('pt-BR')+'% · '+brl(l.valor_locatario):o.fora?'Cliente':'—'}));
- const t=o.totais,regra=`Corretiva: ${o.rateio.corretiva}% locatário e ${100-o.rateio.corretiva}% empresa. Preventiva: ${o.rateio.preventiva?o.rateio.preventiva+'% locatário e '+(100-o.rateio.preventiva)+'% empresa':'100% empresa'}. Batida / avaria: 100% locatário.`;
+ const t=o.totais,regra=`Corretiva: ${o.rateio.corretiva}% locatário e ${100-o.rateio.corretiva}% empresa. Preventiva: ${o.rateio.preventiva?o.rateio.preventiva+'% locatário e '+(100-o.rateio.preventiva)+'% empresa':'100% empresa'}. Batida / avaria: 100% locatário. Uso e consumo: 100% empresa.`;
  const totais=[['Peças',brl(t.pecas)],['Serviços',brl(t.servicos)],['Total da manutenção',brl(t.geral)]];
  if(r)totais.push(['Parte do locatário',brl(t.locatario)],['Parte da '+(loc?loc.nome_fantasia||loc.razao_social:'empresa'),brl(t.empresa)]);
  else if(m.cliente_externo)totais.push(['Total a pagar pelo cliente',brl(t.geral)]);

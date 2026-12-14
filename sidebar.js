@@ -35,6 +35,7 @@ const menu=`
     </div></details>
     <a class="menu-link${active('frota.html')}" href="frota.html">${icon('▣')}<span>Frotas e ocupações</span></a>
     <a class="menu-link${active('agenda.html')}" href="agenda.html">${icon('▤')}<span>Agenda</span></a>
+    <a class="menu-link${active('revisoes.html')}" href="revisoes.html">${icon('⟳')}<span>Revisões</span></a>
     <a class="menu-link${active('rastreadores.html')}" href="rastreadores.html">${icon('◎')}<span>Rastreadores</span></a>
     <a class="menu-link${active('historico.html')}" href="/historico">${icon('▤')}<span>Históricos</span></a>
     <a class="menu-link${active('locacoes.html')}" href="locacoes.html">${icon('▤')}<span>Locações</span></a>

@@ -28,7 +28,9 @@ const btn=(text,cls='btn btn-quiet')=>{const b=el('button',text,cls);b.type='but
 
 export async function mountAgenda({db,host,toast=()=>{}}){
  const hoje=hojeManaus();let ano=Number(hoje.slice(0,4)),mes=Number(hoje.slice(5,7))-1,diaSel=hoje,dados={eventos:[],empresas:[],responsaveis:[]};
- const ativos=new Set(Object.keys(CATEGORIAS));let resp='';
+ const ativos=new Set(Object.keys(CATEGORIAS));let resp='',frota=[];
+ // Carros da frota para escolher a placa no agendamento.
+ async function carregarFrota(){try{const r=await db.from('carros').select('placa,marca,modelo,responsavel_adm,situacao').order('placa').range(0,999);if(!r.error)frota=(r.data||[]).filter(c=>!/vend/i.test(c.situacao||''));}catch{}}
  const rpc=async(n,a)=>{const r=await db.rpc(n,a);if(r.error)throw Error(/Could not find the function|schema cache/i.test(r.error.message)?'Aplique sql/agenda.sql no banco.':r.error.message);return r.data;};
 
  host.replaceChildren();const wrap=el('div',null,'agenda');host.append(wrap);
@@ -86,12 +88,17 @@ export async function mountAgenda({db,host,toast=()=>{}}){
   const hora=campo('Hora (opcional)',el('input'));hora.type='time';hora.value=e.hora||'';
   const tipo=campo('Tipo',el('select'));for(const [k,l] of Object.entries(TIPOS)){const o=el('option',l);o.value=k;tipo.append(o);}tipo.value=e.subtipo||e.tipo||'manutencao';
   const tit=campo('O que é',el('input'));tit.required=true;tit.maxLength=200;tit.placeholder=reg?'Ex.: Chegou o lote de óleo; cliente avisou atraso':'Ex.: Revisão 60.000 km, troca de pastilhas';tit.value=e.titulo||'';
-  const placa=campo('Placa (opcional)',el('input'));placa.maxLength=8;placa.placeholder='Ex.: QZJ2A01';placa.value=e.placa||'';placa.oninput=()=>{placa.value=placa.value.toUpperCase().replace(/[^A-Z0-9]/g,'');};
+  const placa=campo('Carro da frota (opcional)',el('input'));placa.maxLength=8;placa.placeholder='Digite a placa ou o modelo e escolha na lista';placa.value=e.placa||'';placa.autocomplete='off';
+  const dl=el('datalist');dl.id='ag-frota-'+Date.now();for(const c of frota){const o=el('option',[c.marca,c.modelo].filter(Boolean).join(' ')+(c.responsavel_adm?' · '+c.responsavel_adm:''));o.value=c.placa;dl.append(o);}placa.setAttribute('list',dl.id);placa.after(dl);
+  const infoCarro=el('small',null,'ag-meta');placa.parentElement.append(infoCarro);
+  const carroDa=v=>frota.find(c=>c.placa===v);
+  const mostrar=()=>{const c=carroDa(placa.value);infoCarro.textContent=c?[c.marca,c.modelo].filter(Boolean).join(' ')+(c.responsavel_adm?' · responsável: '+c.responsavel_adm:' · sem responsável'):placa.value.length>=7&&frota.length?'Esta placa não está na frota.':'';};
+  placa.oninput=()=>{placa.value=placa.value.toUpperCase().replace(/[^A-Z0-9]/g,'');mostrar();};mostrar();
   const rs=campo('Responsável',el('select'));for(const n of ['',...new Set([...RESPONSAVEIS,...(dados.responsaveis||[])])]){const o=el('option',n||'Do carro / ninguém');o.value=n;rs.append(o);}rs.value=e.item_id?(e.responsavel||''):'';
   let emp=null;if(!e.item_id&&dados.empresas.length>1){emp=campo('Empresa',el('select'));for(const x of dados.empresas){const o=el('option',x.nome);o.value=x.id;emp.append(o);}const alq=dados.empresas.find(x=>/alquiler/i.test(x.nome));if(alq)emp.value=alq.id;}
   const desc=campo('Detalhes (opcional)',el('textarea'));desc.maxLength=2000;desc.value=e.item_id?(e.detalhe||''):'';
   const erro=el('p',null,'ofi-erro'),bar=el('div',null,'ag-acoes'),ok=el('button','Salvar','btn btn-primary'),cx=btn('Fechar');ok.type='submit';cx.onclick=()=>dlg.close();bar.append(cx,ok);f.append(erro,bar);
-  f.onsubmit=async ev=>{ev.preventDefault();erro.textContent='';ok.disabled=true;
+  f.onsubmit=async ev=>{ev.preventDefault();erro.textContent='';if(placa.value&&frota.length&&!carroDa(placa.value)){erro.textContent='Escolha uma placa da frota (lista ao digitar).';placa.focus();return;}ok.disabled=true;
    try{await rpc('agenda_salvar',{p_id:e.item_id||null,p_dados:{empresa_id:emp?.value||e.empresa_id||dados.empresas[0]?.id,data:data.value,hora:hora.value,tipo:tipo.value,titulo:tit.value,placa:placa.value,responsavel:rs.value,descricao:desc.value}});
     dlg.close();diaSel=data.value;const [a,m]=data.value.split('-').map(Number);ano=a;mes=m-1;toast('Salvo na agenda.');await carregar();}
    catch(err){erro.textContent=err.message;}finally{ok.disabled=false;}};
@@ -100,5 +107,5 @@ export async function mountAgenda({db,host,toast=()=>{}}){
  ant.onclick=()=>{mes--;if(mes<0){mes=11;ano--;}carregar();};prox.onclick=()=>{mes++;if(mes>11){mes=0;ano++;}carregar();};
  hojeB.onclick=()=>{ano=Number(hoje.slice(0,4));mes=Number(hoje.slice(5,7))-1;diaSel=hoje;carregar();};
  novo.onclick=()=>formulario({data:diaSel});reg.onclick=()=>formulario({data:diaSel,tipo:'registro'});
- await carregar();
+ await Promise.all([carregarFrota(),carregar()]);
 }

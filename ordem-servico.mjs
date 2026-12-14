@@ -40,7 +40,7 @@ export function paginaOrdemServico({orcamento,vistorias=[],urls={}}){
  .fotos{display:flex;flex-wrap:wrap;gap:4px}.fotos img{width:31%;height:110px;object-fit:cover;border:1px solid #ccd;border-radius:4px}
  table{width:100%;border-collapse:collapse;margin:4px 0}th{background:#1d3fa8;color:#fff;text-align:left;padding:4px}td{border-bottom:1px solid #e3e5ea;padding:4px}
  .totais{margin-left:auto;width:55%}.totais div{display:flex;justify-content:space-between;padding:2px 0}.falta{color:#a33}
- .assin{display:flex;gap:40px;margin-top:40px}.assin div{flex:1;border-top:1px solid #555;padding-top:4px;text-align:center;color:#555}
+ .assin{display:flex;justify-content:center;gap:40px;margin-top:40px}.assin div{max-width:50%}.assin div{flex:1;border-top:1px solid #555;padding-top:4px;text-align:center;color:#555}
  </style></head><body>
  <header><div><h1>ORDEM DE SERVIÇO</h1><small>${esc(o.empresa)}</small></div><div class="num"><b>Nº ${esc(String(m.numero).padStart(5,'0'))}</b><br>${esc(status)} · aberta em ${esc(quando(m.entrada_em))}</div></header>
  <div class="cab">${cab}</div>
@@ -48,6 +48,6 @@ export function paginaOrdemServico({orcamento,vistorias=[],urls={}}){
  <section class="bloco"><h2>Peças e serviços</h2><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Qtd</th><th>Unitário</th><th>Total</th><th>Natureza</th></tr></thead><tbody>${linhas}</tbody></table>
  <div class="totais">${totais}</div><p><small>${esc(o.regra)}</small></p></section>
  ${blocoVistoria('Relatório de saída',sai,urls)}
- <div class="assin"><div>Mecânico responsável</div><div>Locatário / cliente</div></div>
+ <div class="assin"><div>Locatário / cliente</div></div>
  </body></html>`;
 }

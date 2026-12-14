@@ -1,5 +1,5 @@
 import {parseClientText,cleanClientDraft} from './assistente-texto.mjs';
-import {showAction} from './assistente-actions.mjs';
+import {showAction} from './assistente-actions.mjs?v=20261214';
 import {intakeLabels,attachmentKinds,mergeIntake,saveIntake} from './assistente-intake.mjs';
 import {getAuthenticatedClient} from './auth-guard.js';
 const db=await getAuthenticatedClient();
@@ -153,7 +153,7 @@ async function intakeExtraction(file,instruction=''){
 }
 fileInput.addEventListener('change',()=>{
  const files=Array.from(fileInput.files);fileInput.value='';if(!files.length||intakeBusy)return;
- if(intakeRecords.length+queuedFiles.length+files.length>3)return addMessage('bot','Envie até três arquivos por cadastro: CNH, RG e comprovante.',false);
+ if(intakeRecords.length+queuedFiles.length+files.length>3)return addMessage('bot','Envie até três arquivos por vez: CNH, RG e comprovante, ou o CRLV do carro.',false);
  if(files.some(file=>!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024))return addMessage('bot','Use PDF, JPG, PNG ou WebP de até 8 MB por arquivo.',false);
  queuedFiles.push(...files);renderQueuedFiles();input.focus();
 });
@@ -161,7 +161,7 @@ async function readQueuedFiles(instruction){
  const files=queuedFiles;queuedFiles=[];intakeBusy=true;fileInput.disabled=true;input.disabled=sendButton.disabled=true;renderQueuedFiles();
  if(intakeReview)intakeReview.querySelectorAll('input,select,button').forEach(control=>control.disabled=true);
  const progress=addMessage('bot','Lendo '+files.length+' documento(s)…',false);
- try{for(let fileIndex=0;fileIndex<files.length;fileIndex++){const file=files[fileIndex],record={file,draft:{},kind:''};intakeRecords.push(record);try{const result=await intakeExtraction(file,instruction);record.draft=result.draft||{};record.warnings=result.warnings||[];record.kind=attachmentKinds[result.documentType]?result.documentType:'';}catch(error){addMessage('bot',file.name+': '+error.message,false);if(error.status===429){intakeRecords.pop();queuedFiles=files.slice(fileIndex).concat(queuedFiles);renderQueuedFiles();if(Number(error.retryAfterSeconds)>0)cooldownUntil=Date.now()+Number(error.retryAfterSeconds)*1000;addMessage('bot','Os documentos pendentes foram preservados. Envie novamente quando o provedor liberar.',false);break;}}}progress.remove();showIntakeReview();addMessage('bot','Confira os dados acima. Você pode clicar em Cadastrar e anexar documentos ou escrever “pode cadastrar”. Os arquivos só serão salvos ao concluir.',false);}
+ try{for(let fileIndex=0;fileIndex<files.length;fileIndex++){const file=files[fileIndex],record={file,draft:{},kind:''};intakeRecords.push(record);try{const result=await intakeExtraction(file,instruction);if(result.documentType==='crlv'){intakeRecords.pop();addMessage('bot',file.name+': é o documento de um veículo. Confira o cadastro do carro abaixo.',false);await showAction({action:{tipo:'carro',veiculo:result.vehicle||{},arquivo:file},db,context:window.alquilerContext,host:messages,notify:text=>addMessage('bot',text),userId:identity.session.user.id});continue;}record.draft=result.draft||{};record.warnings=result.warnings||[];record.kind=attachmentKinds[result.documentType]?result.documentType:'';}catch(error){addMessage('bot',file.name+': '+error.message,false);if(error.status===429){intakeRecords.pop();queuedFiles=files.slice(fileIndex).concat(queuedFiles);renderQueuedFiles();if(Number(error.retryAfterSeconds)>0)cooldownUntil=Date.now()+Number(error.retryAfterSeconds)*1000;addMessage('bot','Os documentos pendentes foram preservados. Envie novamente quando o provedor liberar.',false);break;}}}progress.remove();if(!intakeRecords.length&&!intakeTextDraft)return;showIntakeReview();addMessage('bot','Confira os dados acima. Você pode clicar em Cadastrar e anexar documentos ou escrever “pode cadastrar”. Os arquivos só serão salvos ao concluir.',false);}
  finally{intakeBusy=false;fileInput.disabled=false;releaseChat();if(!input.disabled)input.focus();}
 }
 

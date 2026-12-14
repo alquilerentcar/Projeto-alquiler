@@ -28,15 +28,10 @@ const stubSupabase=`export function createClient(){const t={
   const acoes=linha('AAA1A11').locator('td.table-actions');await acoes.locator('.la-mais-btn').waitFor();
   const visiveis=await acoes.locator(':scope > button:visible, :scope > a:visible').count();assert.equal(visiveis,1,'só 1 botão à vista');
   assert.equal(await acoes.locator('.la-menu').isHidden(),true);
-  // O menu fecha quando a página rola ou muda de tamanho; numa máquina lenta a tabela ainda pode estar terminando de desenhar.
-  // Espera a tabela parar de mudar e, se o menu fechar sozinho, abre de novo (até 3 vezes) antes de conferir os itens.
-  await page.evaluate(()=>new Promise(ok=>{let t=setTimeout(ok,400);new MutationObserver(()=>{clearTimeout(t);t=setTimeout(ok,400);}).observe(document.body,{childList:true,subtree:true,attributes:true});setTimeout(ok,4000);}));
-  const menu=acoes.locator('.la-menu');
-  await page.evaluate(()=>{window.__ev=[];addEventListener('scroll',e=>__ev.push('scroll:'+(e.target.id||e.target.className||e.target.nodeName)),true);addEventListener('resize',()=>__ev.push('resize:'+innerWidth+'x'+innerHeight));});
-  const diag=async()=>console.log('diag menu:',JSON.stringify(await page.evaluate(()=>{const td=[...document.querySelectorAll('#fleet-grid tbody tr')].find(r=>r.textContent.includes('AAA1A11'))?.querySelector('td.table-actions');return {ev:window.__ev,vp:innerWidth+'x'+innerHeight,menus:td?[...td.querySelectorAll('.la-menu')].map(m=>({hidden:m.hidden,rect:JSON.stringify(m.getBoundingClientRect()),itens:m.children.length})):'sem td',html:td?.innerHTML.slice(0,600)};})));
-  for(let tentativa=1;;tentativa++){if(await menu.isHidden())await acoes.locator('.la-mais-btn').click();try{await menu.waitFor({state:'visible',timeout:3000});}catch(e){await diag();if(tentativa>=3)throw e;continue;}
-   try{for(const t of ['Histórico completo','Alterar locatário','Encerrar ocupação','Substituir veículo'])await menu.getByText(t,{exact:true}).waitFor({state:'visible',timeout:1500});break;}
-   catch(e){const info=await menu.evaluate(m=>({oculto:m.hidden,itens:[...m.children].map(n=>n.textContent.trim()+(n.hidden||getComputedStyle(n).display==='none'?' (oculto)':''))}));console.log('menu tentativa '+tentativa+':',JSON.stringify(info));if(tentativa>=3)throw e;}}
+  // A tabela da Frota é mais larga que a tela: rola até o botão antes de clicar, como a pessoa faz.
+  // (Rolar a tabela fecha o menu de propósito; sem isso o clique rolava e fechava o menu na mesma hora.)
+  const mais=acoes.locator('.la-mais-btn');await mais.scrollIntoViewIfNeeded();await page.waitForTimeout(150);await mais.click();const menu=acoes.locator('.la-menu');await menu.waitFor({state:'visible',timeout:3000});
+  for(const t of ['Histórico completo','Alterar locatário','Encerrar ocupação','Substituir veículo'])await menu.getByText(t,{exact:true}).waitFor({state:'visible',timeout:3000});
   await page.screenshot({path:path.join(prints,'tabela-mais.png')});
   await page.keyboard.press('Escape');assert.equal(await menu.isHidden(),true);
   // Linha com poucos botões não ganha menu.

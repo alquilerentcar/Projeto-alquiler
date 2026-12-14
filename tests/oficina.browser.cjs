@@ -223,7 +223,7 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='oficina_vistorias_resumo').length),0);
   const [osPag]=await Promise.all([page.waitForEvent('popup'),page.locator('#oficina button',{hasText:'Imprimir OS'}).click()]);
   await osPag.getByText('ORDEM DE SERVIÇO').waitFor();const osTxt=await osPag.locator('body').innerText();
-  for(const t of [/Nº 00001/,/Sensor de combustível/,/Mecânico responsável/])assert.match(osTxt,t);
+  for(const t of [/Nº 00001/,/Sensor de combustível/,/Locatário \/ cliente/])assert.match(osTxt,t);assert.doesNotMatch(osTxt,/Mecânico responsável/);
   await osPag.screenshot({path:path.join(qa,'ordem-servico.png'),fullPage:true});await osPag.close();assert.deepEqual(page.errors,[]);
 
   page=await open('secao=fotos');await page.getByText('Sensor de combustível · 1 UN · XAA1A11 · manutenção #4').waitFor();assert.match(await page.locator('#oficina').innerText(),/Foto da peça nova funcionando: enviada/);

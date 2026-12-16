@@ -1,5 +1,5 @@
 import {showOperationalAction} from './assistente-operacao.mjs';
-import {showCadastroAction} from './assistente-cadastros.mjs?v=20261214';
+import {showCadastroAction} from './assistente-cadastros.mjs?v=20261216';
 import {plainBlocks} from './rich-document.js';
 export function rentalPayload(values,company){
  const daily=Number(values.diaria),deposit=Number(values.caucao||0);

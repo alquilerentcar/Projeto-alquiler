@@ -1,6 +1,6 @@
-// RECRUTA: cadastrar carro pelo CRLV e abrir orçamento na Oficina pela mensagem do mecânico.
+// RECRUTA: cadastrar carro pelo CRLV, abrir orçamento na Oficina pela mensagem do mecânico e registrar KM com data e hora.
 // Ele só prepara: a pessoa confere o formulário e clica para gravar.
-import {carroPayload,camposVazios,limparItens,totalItens,acharServico,avisoTotal,brl,arred} from './assistente-cadastros-core.mjs?v=20261214';
+import {carroPayload,camposVazios,limparItens,totalItens,acharServico,avisoTotal,brl,arred,soPlaca,lerKm,limparRegistrosKm,agoraManaus,conferirKm} from './assistente-cadastros-core.mjs?v=20261216';
 const RESPONSAVEIS=['Augusto','Leonardo','Marcos Paulo'];
 const EXT={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -14,6 +14,7 @@ const rpc=async(db,f,a)=>{const r=await db.rpc(f,a);if(r.error)throw Error(r.err
 export async function showCadastroAction({action,db,context,host,notify,userId}){
  if(action?.tipo==='carro'){await carro({action,db,context,host,notify,userId});return true;}
  if(action?.tipo==='orcamento'){await orcamento({action,db,context,host,notify,userId});return true;}
+ if(action?.tipo==='km'){await registrarKm({action,db,context,host,notify,userId});return true;}
  return false;
 }
 
@@ -95,4 +96,50 @@ async function orcamento({action,db,context,host,notify,userId}){
    done=true;const msg='Orçamento #'+aberta.numero+' aberto na Oficina para '+p+': '+brl(totalItens(linhas))+'. Falta aprovar'+(frota?'.':' e gerar a conta a receber.');status.textContent=msg;save.textContent='Pronto';cancel.remove();form.querySelectorAll('input,select,textarea,button:not(.btn-primary)').forEach(n=>n.disabled=true);
    const a=el('a','Abrir na Oficina','btn btn-primary');a.href='/oficina.html';form.append(a);notify(msg);
   }catch(err){status.textContent=(aberta?'A manutenção #'+aberta.numero+' já foi aberta; clique de novo para lançar as linhas que faltam. ':'')+(err.message||'Não foi possível salvar.');}finally{busy=false;save.disabled=done;}};
+}
+
+// ---------- KM com data e hora ----------
+// Grava na mesma leitura da Frota (frota_registrar_km), que liga o KM a quem estava com o carro naquela hora.
+async function empresaDaFrota(db,context){
+ if(context.modules?.includes('locacao')&&context.company?.id)return context.company.id;
+ const r=await db.from('empresas').select('id,nome_fantasia').order('nome_fantasia');if(r.error)throw r.error;
+ for(const e of [...r.data||[]].sort((a,b)=>/ALQUILER/i.test(b.nome_fantasia)-/ALQUILER/i.test(a.nome_fantasia))){const a=await db.rpc('acesso_modulo',{p_empresa:e.id,p_modulo:'locacao'});if(!a.error&&a.data)return e.id;}
+ throw Error('Você não tem acesso à Frota para registrar KM.');}
+async function registrarKm({action,db,context,host,notify,userId}){
+ const E=await empresaDaFrota(db,context),painel=await rpc(db,'frota_painel',{p_empresa:E});
+ const carros=new Map();for(const c of painel?.carros||[]){const p=soPlaca(c.placa);if(!carros.has(p)||c.empresa_id===E)carros.set(p,c);}
+ const agora=agoraManaus(),linhas=limparRegistrosKm(action.registros).map(r=>({...r,semHorario:!r.data&&!r.hora}));
+ for(const l of linhas)if(l.semHorario){l.data=agora.data;l.hora=agora.hora;}else if(!l.data)l.data=agora.data;
+ const ultimas=new Map();
+ const buscarUltima=async c=>{if(!c||ultimas.has(c.id))return;const r=await db.from('frota_km').select('km,leitura_em').eq('carro_id',c.id).order('leitura_em',{ascending:false}).limit(1);ultimas.set(c.id,r.error?null:r.data?.[0]||null);};
+ await Promise.all(linhas.map(l=>buscarUltima(carros.get(l.placa))));
+ const {form}=montarForm(host,linhas.length===1?'Registrar KM':'Registrar KM de '+linhas.length+' carros');
+ const status=el('p');status.setAttribute('role','status');const save=el('button','Registrar KM','btn btn-primary');save.type='submit';const cancel=el('button','Cancelar');cancel.type='button';cancel.onclick=()=>form.remove();
+ for(const [i,l] of linhas.entries()){
+  const box=el('fieldset');box.style.cssText='border:1px solid var(--ui-border,#d6dbe4);border-radius:10px;padding:10px;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0';
+  const campo=(nome,rot,tipo,valor)=>{const w=el('label'),n=el('input');w.style.minWidth='0';n.type=tipo;n.name=nome+i;n.value=valor??'';n.style.width='100%';w.append(el('span',rot),n);box.append(w);return n;};
+  const placa=campo('placa','Placa','text',l.placa),km=campo('km','KM','text',l.km==null?'':l.km.toLocaleString('pt-BR')),data=campo('data','Data','date',l.data),hora=campo('hora','Hora','time',l.hora);placa.maxLength=8;km.inputMode='numeric';data.max=agora.data;
+  const info=el('small'),aviso=el('small');info.style.gridColumn=aviso.style.gridColumn='1/-1';aviso.setAttribute('role','alert');box.append(info,aviso);form.append(box);
+  const tirar=el('button','Tirar este carro');tirar.type='button';tirar.style.gridColumn='1/-1';tirar.onclick=()=>{l.fora=true;box.remove();if(linhas.every(x=>x.fora))form.remove();};if(linhas.length>1)box.append(tirar);
+  l.ver=()=>{status.textContent='';const c=carros.get(l.placa),u=c&&ultimas.get(c.id);l.carro=c;l.res=conferirKm(l,c,u);
+   info.textContent=c?[c.modelo,u?'último KM: '+Number(u.km).toLocaleString('pt-BR')+' em '+new Date(u.leitura_em).toLocaleString('pt-BR',{timeZone:'America/Manaus',dateStyle:'short',timeStyle:'short'}):'sem KM registrado'].filter(Boolean).join(' · '):'';
+   aviso.style.color=l.res.erro?'#b91c1c':'#b45309';aviso.textContent=l.res.erro||[l.semHorario?'A mensagem não tinha data nem hora: usei agora. Confira.':'',l.res.aviso||''].filter(Boolean).join(' ');};
+  placa.oninput=async()=>{l.placa=soPlaca(placa.value);await buscarUltima(carros.get(l.placa));l.ver();};
+  km.oninput=()=>{l.km=lerKm(km.value);l.ver();};data.oninput=()=>{l.data=data.value;l.semHorario=false;l.ver();};hora.oninput=()=>{l.hora=hora.value;l.semHorario=false;l.ver();};
+  l.gravado=()=>{l.ok=true;aviso.style.color='#15803d';aviso.textContent='Registrado.';box.querySelectorAll('input').forEach(n=>n.disabled=true);tirar.remove();};
+  l.falhou=m=>{aviso.style.color='#b91c1c';aviso.textContent=m;};l.ver();
+ }
+ form.append(status,save,cancel);host.append(form);
+ let busy=false;
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return;const falta=linhas.filter(l=>!l.fora&&!l.ok);if(!falta.length)return;falta.forEach(l=>l.ver());
+  if(falta.some(l=>l.res.erro))return status.textContent='Corrija o que está em vermelho antes de registrar.';
+  busy=true;save.disabled=true;status.textContent='Registrando…';try{await conferirSessao(db,userId);
+   // Leituras mais antigas primeiro, para a mesma placa poder vir mais de uma vez.
+   for(const l of [...falta].sort((a,b)=>a.res.leitura.localeCompare(b.res.leitura))){
+    const r=await db.rpc('frota_registrar_km',{p_empresa:E,p_carro:l.carro.id,p_leitura:l.res.leitura,p_km:l.km,p_observacoes:'Registrado pelo RECRUTA'});
+    if(r.error)l.falhou(r.error.code==='23505'?'Já existe um KM deste carro nesse mesmo horário.':r.error.message);else l.gravado();}
+   const ativos=linhas.filter(l=>!l.fora),ok=ativos.filter(l=>l.ok),ruins=ativos.length-ok.length;if(ok.length)window.bgClearListCache?.();
+   if(ruins){status.textContent=ok.length+' registrado(s). '+ruins+' com problema: veja em vermelho.';return;}
+   const msg='KM registrado: '+ok.map(l=>l.placa+' '+l.km.toLocaleString('pt-BR')+' km em '+l.data.split('-').reverse().join('/')+' às '+l.hora).join('; ')+'.';status.textContent=msg;save.textContent='Pronto';cancel.remove();notify(msg);
+  }catch(err){status.textContent=err.message||'Não foi possível registrar.';}finally{busy=false;save.disabled=linhas.every(l=>l.fora||l.ok);}};
 }

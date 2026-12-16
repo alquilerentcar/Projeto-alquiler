@@ -10,8 +10,9 @@ function pdfSimples(){const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type 
   await page.route('https://qa.test/**',r=>{const f=new URL(r.request().url()).pathname.slice(1);
    if(f==='t')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body>ok</body>'});
    if(f==='cnh.pdf')return r.fulfill({contentType:'application/pdf',body:pdfSimples()});
-   if(f.startsWith('pdfjs/')||f==='contrato-anexo-pdf.mjs')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,f))});
+   if(f.startsWith('pdfjs/')||['contrato-anexo-pdf.mjs','document-model-pdf.js','empresa-branding.js','rich-document.js'].includes(f))return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,f))});
    return r.fulfill({status:404,body:''});});
+  await page.route('https://esm.sh/**',r=>r.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:'export const PDFDocument={},StandardFonts={},rgb=()=>{};'}));
   await page.goto('https://qa.test/t');
   const r=await page.evaluate(async()=>{const {anexarNoContrato}=await import('/contrato-anexo-pdf.mjs');const pdf=await (await fetch('/cnh.pdf')).blob();const res={};
    // pdf-lib recusa (como num PDF protegido): vira imagem.
@@ -27,6 +28,12 @@ function pdfSimples(){const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type 
   assert.equal(r.normal,'pdf');assert.equal(r.copiou,1);
   assert.match(r.lixo,/^Comprovante de residência: o PDF está protegido por senha ou danificado/);
   assert.match(r.img,/^Carteira de habilitação: não foi possível ler a imagem/);
+  // Foto do PDF sai reduzida; foto pequena passa igual; foto em pé continua em pé.
+  const f=await page.evaluate(async()=>{const {preparePdfImage}=await import('/document-model-pdf.js');
+   const foto=(w,h,q)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');for(let i=0;i<4000;i++){x.fillStyle='hsl('+(i*47%360)+' 60% '+(20+i%60)+'%)';x.fillRect(i*131%w,i*197%h,40,40);}return new Promise(r=>c.toBlob(r,'image/jpeg',q));};
+   const g=await foto(1200,1600,.82),m=await foto(200,150,.6),r=await preparePdfImage(g),b=await createImageBitmap(r),cnh=await createImageBitmap(await preparePdfImage(await foto(3000,2000,.9),1800,.82,300000));
+   return {g:g.size,r:r.size,w:b.width,h:b.height,tipo:r.type,igual:(await preparePdfImage(m))===m,cnh:cnh.width};});
+  assert.deepEqual([f.w,f.h,f.tipo,f.igual,f.cnh],[825,1100,'image/jpeg',true,1800]);assert.ok(f.r<f.g*.65,'foto do PDF menor: '+f.g+' -> '+f.r);
   assert.deepEqual(erros,[]);console.log('browser ok: anexos do contrato (PDF protegido vira imagem, mensagens claras)');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

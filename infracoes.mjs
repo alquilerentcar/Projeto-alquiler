@@ -9,6 +9,10 @@ export function lerValor(t){const s=String(t??'').replace(/R\$|\s/g,'');if(!s)re
 export function partes(iso){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Manaus',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));return {data:`${p.year}-${p.month}-${p.day}`,hora:`${p.hour}:${p.minute}`};}
 export function filtrar(lista,{busca='',situacao='',locatario=''}={}){const b=simples(busca).trim();
  return lista.filter(i=>(!situacao||(situacao==='pendentes'?PENDENTES.includes(i.situacao):i.situacao===situacao))&&(!locatario||(locatario==='-'?!i.cliente_id:i.cliente_id===locatario))&&(!b||simples([i.placa,i.modelo,i.auto,i.cliente,i.condutor,i.sugerido,i.local,i.descricao].join(' ')).includes(b)));}
+// Uma aba por carro, como na planilha: primeiro os que têm infração. Com filtro ligado, só os carros encontrados.
+export function abasPorCarro(carros,lista,f={}){const achadas=filtrar(lista,f),filtrando=!!(f.situacao||f.locatario),b=simples(f.busca).trim();
+ return carros.map(c=>({...c,itens:achadas.filter(i=>i.carro_id===c.id)})).filter(c=>c.itens.length||(!filtrando&&(!b||simples(c.placa+' '+(c.modelo||'')).includes(b))&&!lista.some(i=>i.carro_id===c.id)))
+  .sort((x,y)=>(y.itens.length>0)-(x.itens.length>0)||x.placa.localeCompare(y.placa));}
 export const soma=l=>Math.round(l.reduce((s,i)=>s+Number(i.valor)*100,0))/100;
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const btn=(text,cls='btn btn-quiet')=>{const b=el('button',text,cls);b.type='button';return b;};
@@ -16,12 +20,14 @@ const opcoes=(sel,lst,valor='')=>{sel.replaceChildren(...lst.map(([v,l])=>{const
 
 export async function mountInfracoes({db,company,host,toast=()=>{}}){
  const rpc=async(n,a)=>{const r=await db.rpc(n,a);if(r.error)throw Error(/Could not find the function|schema cache/i.test(r.error.message)?'Aplique sql/infracoes.sql no banco.':r.error.message);return r.data;};
- let dados={infracoes:[],carros:[],clientes:[]};const q=new URLSearchParams(location.search),f={busca:q.get('placa')||'',situacao:'',locatario:''};
+ let dados={infracoes:[],carros:[],clientes:[]};const q=new URLSearchParams(location.search),f={busca:q.get('placa')||'',situacao:'',locatario:''};let visao='carros',aberto='';
  const wrap=el('div',null,'revisoes'),metricas=el('div',null,'metrics dashboard-metrics'),filtros=el('div',null,'rv-filtros'),status=el('p',null,'section-note'),tabela=el('section',null,'panel');status.setAttribute('aria-live','polite');
  host.replaceChildren(wrap);wrap.append(metricas,filtros,status,tabela);
  const inBusca=el('input'),selSit=el('select'),selLoc=el('select'),novo=btn('Nova infração','btn btn-primary');inBusca.type='search';inBusca.placeholder='Buscar placa, auto ou local';inBusca.value=f.busca;inBusca.setAttribute('aria-label','Buscar');selSit.setAttribute('aria-label','Situação');selLoc.setAttribute('aria-label','Locatário');
  opcoes(selSit,[['','Todas as situações'],['pendentes','Pendentes (não pagas)'],...Object.entries(SITUACOES).map(([k,s])=>[k,s.nome])]);
- filtros.append(inBusca,selSit,selLoc,novo);inBusca.oninput=()=>{f.busca=inBusca.value;desenhar();};selSit.onchange=()=>{f.situacao=selSit.value;desenhar();};selLoc.onchange=()=>{f.locatario=selLoc.value;desenhar();};novo.onclick=()=>editar();
+ const alternar=el('div',null,'inf-visao');alternar.setAttribute('role','group');alternar.setAttribute('aria-label','Forma de ver');
+ for(const [v,l] of [['carros','Por carro'],['lista','Lista completa']]){const b=el('button',l);b.type='button';b.dataset.v=v;b.onclick=()=>{visao=v;desenhar();};alternar.append(b);}
+ filtros.append(alternar,inBusca,selSit,selLoc,novo);inBusca.oninput=()=>{f.busca=inBusca.value;desenhar();};selSit.onchange=()=>{f.situacao=selSit.value;desenhar();};selLoc.onchange=()=>{f.locatario=selLoc.value;desenhar();};novo.onclick=()=>editar(null,visao==='carros'?aberto:'');
 
  async function carregar(){status.textContent='Carregando…';novo.disabled=true;
   try{dados=await rpc('infracoes_painel',{p_empresa:company.id});status.textContent='';novo.disabled=false;}catch(e){status.textContent=e.message;return;}
@@ -32,22 +38,36 @@ export async function mountInfracoes({db,company,host,toast=()=>{}}){
   const todas=dados.infracoes,pend=filtrar(todas,{situacao:'pendentes'}),lst=filtrar(todas,f);metricas.replaceChildren();
   for(const [rotulo,valor,nota,acao] of [['Infrações',todas.length,dinheiro(soma(todas)),()=>{f.situacao='';f.locatario='';}],['Pendentes',pend.length,dinheiro(soma(pend)),()=>{f.situacao='pendentes';f.locatario='';}],['Vencidas',filtrar(todas,{situacao:'vencida'}).length,dinheiro(soma(filtrar(todas,{situacao:'vencida'}))),()=>{f.situacao='vencida';f.locatario='';}],['Sem locatário',filtrar(todas,{locatario:'-'}).length,dinheiro(soma(filtrar(todas,{locatario:'-'}))),()=>{f.situacao='';f.locatario='-';}]]){
    const m=el('div',null,'metric rv-clicavel');m.tabIndex=0;m.setAttribute('role','button');m.append(el('span',rotulo),el('strong',String(valor)),el('small',nota,'rv-sub'));m.onclick=()=>{acao();selSit.value=f.situacao;selLoc.value=f.locatario;desenhar();};m.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();m.click();}};metricas.append(m);}
+  for(const b of alternar.children)b.setAttribute('aria-pressed',String(b.dataset.v===visao));
+  if(visao==='carros')return desenharCarros();
   tabela.replaceChildren(el('h2','Infrações da frota'),el('p',`${lst.length} infração(ões) · ${dinheiro(soma(lst))}. Esta tela é só controle: não lança cobrança para o locatário.`,'section-note'));
-  const t=el('table'),th=el('thead'),hr=el('tr'),tb=el('tbody');for(const h of ['Placa','Data e hora','Auto','Locatário','Local','Valor','Situação',''])hr.append(el('th',h));th.append(hr);t.append(th,tb);
-  if(!lst.length){const r=el('tr'),d=el('td','Nenhuma infração neste filtro.');d.colSpan=8;r.append(d);tb.append(r);}
+  tabela.append(montarTabela(lst));}
+
+ function montarTabela(lst,comPlaca=true){const t=el('table'),th=el('thead'),hr=el('tr'),tb=el('tbody');for(const h of [...(comPlaca?['Placa']:[]),'Data e hora','Auto','Locatário','Local','Valor','Situação',''])hr.append(el('th',h));th.append(hr);t.append(th,tb);
+  if(!lst.length){const r=el('tr'),d=el('td','Nenhuma infração neste filtro.');d.colSpan=comPlaca?8:7;r.append(d);tb.append(r);}
   for(const i of lst){const r=el('tr'),p=partes(i.ocorrida_em),s=SITUACOES[i.situacao]||SITUACOES.aberta;
    const pl=el('td',null,'rv-placa');pl.append(el('div',i.placa));if(i.modelo)pl.append(el('small',i.modelo,'rv-sub'));
    const lo=el('td',i.cliente||'Sem locatário');if(!i.cliente){if(i.sugerido)lo.append(el('small','Pode ser '+i.sugerido+' — confira','rv-sub rv-ag'));else if(i.condutor)lo.append(el('small','Na planilha: '+i.condutor,'rv-sub'));}
    const lc=el('td',i.local||'—');if(i.descricao)lc.append(el('small',i.descricao,'rv-sub'));
    const st=el('td');st.append(el('span',s.nome,'rv-badge '+s.cls));if(i.observacao)st.append(el('small',i.observacao,'rv-sub'));
    const ac=el('td',null,'rv-acoes'),b=btn('Editar');b.setAttribute('aria-label','Editar auto '+i.auto);b.onclick=()=>editar(i);ac.append(b);
-   r.append(pl,el('td',p.data.split('-').reverse().join('/')+(i.hora_informada?' '+p.hora:'')),el('td',i.auto),lo,lc,el('td',dinheiro(i.valor)),st,ac);tb.append(r);}
-  const w=el('div',null,'table-scroll');w.append(t);tabela.append(w);}
+   if(comPlaca)r.append(pl);r.append(el('td',p.data.split('-').reverse().join('/')+(i.hora_informada?' '+p.hora:'')),el('td',i.auto),lo,lc,el('td',dinheiro(i.valor)),st,ac);tb.append(r);}
+  const w=el('div',null,'table-scroll');w.append(t);return w;}
+
+ function desenharCarros(){const abas=abasPorCarro(dados.carros,dados.infracoes,f);if(!abas.some(c=>c.id===aberto))aberto=abas[0]?.id||'';
+  const nav=el('div',null,'inf-abas');nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Carros');
+  for(const c of abas){const n=c.itens.length,b=el('button',c.placa,'inf-aba'+(n?'':' inf-limpa'));b.type='button';b.id='inf-aba-'+c.id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(c.id===aberto));b.tabIndex=c.id===aberto?0:-1;b.setAttribute('aria-label',c.placa+(n?`, ${n} infração(ões)`:', sem infrações'));if(n)b.append(el('b',String(n)));
+   b.onclick=()=>abrir(c.id);b.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();abrir(abas[(abas.indexOf(c)+d+abas.length)%abas.length].id);};nav.append(b);}
+  const abrir=id=>{aberto=id;const x=tabela.querySelector('.inf-abas')?.scrollLeft||0;desenharCarros();const n=tabela.querySelector('.inf-abas');n.scrollLeft=x;document.getElementById('inf-aba-'+id)?.focus({preventScroll:true});document.getElementById('inf-aba-'+id)?.scrollIntoView({block:'nearest',inline:'nearest'});};
+  const c=abas.find(x=>x.id===aberto);tabela.replaceChildren(nav);if(!c){tabela.append(el('p','Nenhum carro neste filtro.','section-note'));return;}
+  const pend=c.itens.filter(i=>PENDENTES.includes(i.situacao)),corpo=el('div');corpo.setAttribute('role','tabpanel');corpo.setAttribute('aria-labelledby','inf-aba-'+c.id);
+  const topo=el('div',null,'inf-topo'),tx=el('div');tx.append(el('h2',c.placa+(c.modelo?' · '+c.modelo:'')),el('p',c.itens.length?`${c.itens.length} infração(ões) · ${dinheiro(soma(c.itens))} · pendente ${dinheiro(soma(pend))}`:'Sem infrações','section-note'));topo.append(tx);corpo.append(topo);
+  if(c.itens.length)corpo.append(montarTabela(c.itens,false));tabela.append(corpo);}
 
  const dlg=el('dialog',null,'ag-dialog');document.body.append(dlg);
- function editar(i){const p=i?partes(i.ocorrida_em):{data:'',hora:''},fm=el('form',null,'ag-form');dlg.replaceChildren(fm);fm.append(el('h2',i?'Infração '+i.auto:'Nova infração'));
+ function editar(i,carroId=''){const p=i?partes(i.ocorrida_em):{data:'',hora:''},fm=el('form',null,'ag-form');dlg.replaceChildren(fm);fm.append(el('h2',i?'Infração '+i.auto:'Nova infração'));
   const campo=(rot,inp,valor)=>{const l=el('label');l.append(el('span',rot),inp);if(valor!=null)inp.value=valor;fm.append(l);return inp;};
-  const carro=campo('Carro',opcoes(el('select'),[['','Escolha o carro'],...dados.carros.map(c=>[c.id,c.placa+(c.modelo?' · '+c.modelo:'')])],i?.carro_id||''));carro.required=true;
+  const carro=campo('Carro',opcoes(el('select'),[['','Escolha o carro'],...dados.carros.map(c=>[c.id,c.placa+(c.modelo?' · '+c.modelo:'')])],i?.carro_id||carroId));carro.required=true;
   const auto=campo('Número do auto',el('input'),i?.auto||'');auto.required=true;auto.maxLength=40;
   const data=campo('Data',el('input'));data.type='date';data.value=p.data;data.max=partes(new Date()).data;data.required=true;
   const hora=campo('Hora (se souber)',el('input'));hora.type='time';hora.value=i?.hora_informada?p.hora:'';

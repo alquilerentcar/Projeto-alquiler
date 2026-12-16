@@ -1,0 +1,12 @@
+.inf-visao{display:inline-flex;border:1px solid #d0d5dd;border-radius:10px;overflow:hidden}
+.inf-visao button{border:0;background:#fff;color:#344054;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+.inf-visao button[aria-pressed="true"]{background:#1d3fa8;color:#fff}
+.inf-abas{display:flex;flex-wrap:wrap;gap:6px;padding:16px 20px 4px}
+.inf-aba{display:inline-flex;align-items:center;gap:8px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#101828;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.inf-aba b{background:#fee4e2;color:#b42318;border-radius:999px;padding:1px 8px;font-size:.8rem}
+.inf-aba.inf-limpa{color:#667085;font-weight:500}
+.inf-aba[aria-selected="true"]{background:#1d3fa8;border-color:#1d3fa8;color:#fff}
+.inf-visao button:focus-visible,.inf-aba:focus-visible{outline:3px solid #9db0e6;outline-offset:2px}
+.inf-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px 4px}
+.inf-topo h2,.inf-topo p{margin:0;padding:0}
+@media(max-width:700px){.inf-abas{flex-wrap:nowrap;overflow-x:auto;padding-bottom:10px}}

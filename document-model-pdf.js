@@ -23,11 +23,12 @@ export async function modelPdf(db,company,text,documentNumber=null,formatacao=nu
  }
  return pdf.save();
 }
-export async function preparePdfImage(blob,maxEdge=1600,quality=.82){
+// As fotos originais ficam guardadas à parte; no PDF basta o tamanho que sai bem na folha (economiza metade do espaço).
+export async function preparePdfImage(blob,maxEdge=1100,quality=.7,manterAte=120000){
  const bitmap=await createImageBitmap(blob);
  try{
   const scale=Math.min(1,maxEdge/Math.max(bitmap.width,bitmap.height));
-  if(scale===1&&blob.type==='image/jpeg'&&blob.size<500000)return blob;
+  if(scale===1&&blob.type==='image/jpeg'&&blob.size<manterAte)return blob;
   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
   const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
   const result=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Não foi possível preparar a foto para o PDF.')),'image/jpeg',quality));

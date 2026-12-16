@@ -1,0 +1,21 @@
+// Tela Infrações: totais, filtros, sugestão de locatário e cadastro (dados fictícios).
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');const {chromium}=require('playwright');const root=path.resolve(__dirname,'..');
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER_PATH?{executablePath:process.env.TEST_BROWSER_PATH}:process.platform==='win32'?{executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'}:{})});
+ try{const page=await browser.newPage({viewport:{width:1280,height:800}});const erros=[];page.on('pageerror',e=>erros.push(e.message));
+  await page.route('https://qa.test/**',r=>{const f=new URL(r.request().url()).pathname.slice(1);if(f==='t')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ui-theme.css"><link rel="stylesheet" href="/ui-plus.css"><link rel="stylesheet" href="/agenda.css"><link rel="stylesheet" href="/revisoes.css"><body class="interface-v2"><main class="main" id="h"></main>'});
+   const a=path.join(root,f);return fs.existsSync(a)?r.fulfill({contentType:f.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync(a)}):r.fulfill({status:404,body:''});});
+  await page.goto('https://qa.test/t');
+  await page.evaluate(async()=>{const {mountInfracoes}=await import('/infracoes.mjs');const base={local:'AV. TESTE - MANAUS',hora_informada:true,modelo:'GOL',carro_id:'c1'};window.salvos=[];
+   const infracoes=[{...base,id:'1',placa:'AAA1A11',auto:'MR001',ocorrida_em:'2026-01-11T03:30:00Z',valor:293.47,cliente_id:'k1',cliente:'Maria Teste',situacao:'aberta'},{...base,id:'2',placa:'AAA1A11',auto:'MR002',ocorrida_em:'2026-02-11T04:00:00Z',hora_informada:false,valor:130.16,cliente_id:null,sugerido_id:'k2',sugerido:'José Teste',situacao:'vencida',observacao:'VENCIDA'}];
+   const db={rpc:async(n,a)=>{if(n==='infracao_salvar'){salvos.push(a);if(a.p_dados.auto==='MR001'&&!a.p_id)return {error:{message:'O auto MR001 já está cadastrado.'}};return {data:'x'};}return {data:{infracoes,carros:[{id:'c1',placa:'AAA1A11',modelo:'GOL'}],clientes:[{id:'k1',nome:'Maria Teste'},{id:'k2',nome:'José Teste'}]}};}};
+   await mountInfracoes({db,company:{id:'e'},host:document.querySelector('#h')});});
+  const txt=()=>page.locator('#h').innerText();let t=await txt();for(const x of ['R$ 423,63','10/01/2026 23:30','11/02/2026','Pode ser José Teste'])assert.ok(t.includes(x),x);assert.ok(!t.includes('11/02/2026 00:00'));
+  if(process.env.PRINT)await page.screenshot({path:process.env.PRINT});
+  await page.getByLabel('Buscar').fill('mr001');assert.equal(await page.locator('tbody tr').count(),1);await page.getByLabel('Buscar').fill('');
+  await page.getByRole('button',{name:/Sem locatário/}).click();assert.equal(await page.locator('tbody tr').count(),1);
+  await page.getByRole('button',{name:'Editar auto MR002'}).click();await page.getByRole('button',{name:'Usar sugestão: José Teste'}).click();await page.getByRole('button',{name:'Salvar'}).click();await page.waitForFunction(()=>salvos.length===1);
+  let s=await page.evaluate(()=>salvos[0]);assert.equal(s.p_id,'2');assert.equal(s.p_dados.cliente_id,'k2');assert.equal(s.p_dados.valor,130.16);assert.equal(s.p_dados.hora,'');assert.equal(s.p_dados.data,'2026-02-11');
+  await page.getByRole('button',{name:'Nova infração'}).click();await page.locator('dialog').getByLabel('Carro').selectOption('c1');await page.getByLabel('Número do auto').fill('MR001');await page.locator('dialog').getByLabel('Data',{exact:true}).fill('2026-01-05');await page.getByLabel('Valor (R$)').fill('abc');await page.getByRole('button',{name:'Salvar'}).click();assert.match(await page.locator('.ofi-erro').innerText(),/Confira o valor/);
+  await page.getByLabel('Valor (R$)').fill('1.293,47');await page.getByRole('button',{name:'Salvar'}).click();await page.getByText('já está cadastrado').waitFor();assert.equal(await page.evaluate(()=>salvos[1].p_dados.valor),1293.47);
+  await page.setViewportSize({width:380,height:800});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'cabe no celular');
+  assert.deepEqual(erros,[]);console.log('browser ok: infrações');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

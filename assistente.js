@@ -1,5 +1,5 @@
 import {parseClientText,cleanClientDraft} from './assistente-texto.mjs';
-import {showAction} from './assistente-actions.mjs?v=20261214';
+import {showAction} from './assistente-actions.mjs?v=20261216';
 import {intakeLabels,attachmentKinds,mergeIntake,saveIntake} from './assistente-intake.mjs';
 import {getAuthenticatedClient} from './auth-guard.js';
 const db=await getAuthenticatedClient();

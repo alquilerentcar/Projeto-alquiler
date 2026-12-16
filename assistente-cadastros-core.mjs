@@ -44,3 +44,22 @@ export const totalItens=itens=>arred(limparItens(itens).reduce((s,i)=>s+arred(i.
 export function acharServico(descricao,catalogo=[]){const d=' '+sem_acento(descricao).replace(/[^A-Z0-9]+/g,' ')+' ';let melhor=null;
  for(const s of catalogo){if(s.ativo===false)continue;const n=sem_acento(s.descricao).replace(/[^A-Z0-9]+/g,' ').trim();if(n.length>=4&&d.includes(' '+n+' ')&&(!melhor||n.length>melhor.n.length))melhor={n,s};}return melhor?.s||null;}
 export function avisoTotal(itens,informado){if(informado==null||!Number.isFinite(Number(informado)))return '';const t=totalItens(itens);return Math.abs(t-Number(informado))>=0.01?'A mensagem dizia total de '+brl(informado)+', mas a soma das linhas dá '+brl(t)+'. Confira antes de abrir.':'';}
+
+// ---------- KM pela mensagem ----------
+export const soPlaca=v=>sem_acento(v).replace(/[^A-Z0-9]/g,'');
+// "15.010", "15010 km" e "15.010,5" viram 15010.
+export function lerKm(v){const d=txt(v).replace(/,\d{1,2}(?!\d)/,'').replace(/\D/g,'');return /^\d{1,7}$/.test(d)?Number(d):null;}
+export function limparRegistrosKm(lista=[]){return (Array.isArray(lista)?lista:[]).slice(0,100).map(r=>{const data=txt(r?.data),hora=txt(r?.hora).padStart(5,'0');
+ return {placa:soPlaca(r?.placa).slice(0,8),km:lerKm(r?.km),data:/^\d{4}-\d{2}-\d{2}$/.test(data)?data:'',hora:/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)?hora:''};}).filter(r=>r.placa||r.km!=null);}
+export const agoraManaus=(agora=Date.now())=>{const s=new Date(agora-4*3600000).toISOString();return {data:s.slice(0,10),hora:s.slice(11,16)};};
+// Confere uma linha antes de gravar. ultima = {km,leitura_em} mais recente do carro.
+export function conferirKm(r,carro,ultima,agora=Date.now()){
+ if(!carro)return {erro:r.placa?'Não achei a placa '+r.placa+' na Frota.':'Informe a placa.'};
+ if(r.km==null)return {erro:'Informe o KM.'};if(!r.data||!r.hora)return {erro:'Informe a data e a hora.'};
+ const quando=new Date(r.data+'T'+r.hora+':00-04:00');if(!Number.isFinite(quando.getTime()))return {erro:'Confira a data e a hora.'};
+ if(quando.getTime()>agora)return {erro:'A data e a hora não podem ser no futuro.'};
+ const saida={leitura:quando.toISOString()};
+ if(ultima){const depois=quando.getTime()>Date.parse(ultima.leitura_em),dif=r.km-Number(ultima.km);
+  if(depois&&dif<0||!depois&&quando.getTime()<Date.parse(ultima.leitura_em)&&dif>0)return {erro:'Não combina com o último KM registrado. Confira o KM e a data.'};
+  if(depois&&dif>20000)saida.aviso='São '+dif.toLocaleString('pt-BR')+' km a mais que o último. Confira.';}
+ return saida;}

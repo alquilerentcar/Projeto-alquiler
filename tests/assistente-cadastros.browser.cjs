@@ -4,12 +4,12 @@ const prints=path.join(__dirname,'prints');fs.mkdirSync(prints,{recursive:true})
 const pagina=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/assistente.css"></head><body><div id="host" style="max-width:460px;padding:12px"></div>
 <script type="module">
 window.__chamadas=[];const E1='tempo',E2='alq';
-const tabela=(nome)=>{const q={_f:{},select(){return q},eq(k,v){q._f[k]=v;return q},order(){return Promise.resolve(nome==='empresas'?{data:[{id:E1,nome_fantasia:'TEMPO DA MECANICA'},{id:E2,nome_fantasia:'ALQUILER RENT A CAR'}],error:null}:{data:[],error:null})},
+const tabela=(nome)=>{if(nome==='frota_km'){let id;const k={select(){return k},eq(_,v){id=v;return k},order(){return k},limit:async()=>({data:id==='c1'?[{km:15000,leitura_em:'2026-12-01T12:00:00Z'}]:[],error:null})};return k;}const q={_f:{},select(){return q},eq(k,v){q._f[k]=v;return q},order(){return Promise.resolve(nome==='empresas'?{data:[{id:E1,nome_fantasia:'TEMPO DA MECANICA'},{id:E2,nome_fantasia:'ALQUILER RENT A CAR'}],error:null}:{data:[],error:null})},
  maybeSingle(){return Promise.resolve({data:null,error:null})},then(r){return Promise.resolve(nome==='oficina_servicos'?{data:[{id:'s-oleo',descricao:'TROCA DE OLEO',categoria:'mecanica',ativo:true}],error:null}:{data:[],error:null}).then(r)},
  insert(p){window.__chamadas.push(['insert:'+nome,p]);return {select(){return {single:async()=>({data:{id:'carro-novo'},error:null})}}}},update(p){window.__chamadas.push(['update:'+nome,p]);return {eq:async()=>({error:null})}}};return q;};
 window.db={auth:{getSession:async()=>({data:{session:{user:{id:'u1'}}}})},from:tabela,storage:{from:()=>({upload:async(p)=>{window.__chamadas.push(['upload',p]);return {error:null}}})},
  rpc:async(n,a)=>{window.__chamadas.push([n,a]);if(n==='oficina_veiculos')return a.p_empresa===E1?{data:[{placa:'QZA3C46',veiculo:'VW GOL',empresa:'ALQUILER',carro_id:'c1'}],error:null}:{data:null,error:{message:'sem acesso'}};
-  if(n==='oficina_manutencao_abrir')return {data:{id:'m1',numero:37},error:null};return {data:[],error:null};}};
+  if(n==='frota_painel')return {data:{carros:[{id:'c1',placa:'QZA3C46',modelo:'GOL',empresa_id:E2},{id:'c2',placa:'PHZ-3B99',modelo:'KA',empresa_id:E2}]},error:null};if(n==='frota_registrar_km')return {data:'k1',error:null};if(n==='oficina_manutencao_abrir')return {data:{id:'m1',numero:37},error:null};return {data:[],error:null};}};
 const {showAction}=await import('/assistente-actions.mjs');window.mostrar=a=>showAction({action:a,db:window.db,context:{company:{id:E2},modules:['locacao']},host:document.querySelector('#host'),notify:t=>window.__aviso=t,userId:'u1'});
 window.__pronto=true;</script></body></html>`;
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.TEST_BROWSER_PATH?{executablePath:process.env.TEST_BROWSER_PATH}:process.platform==='win32'?{executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'}:{})});
@@ -34,5 +34,13 @@ window.__pronto=true;</script></body></html>`;
   const c2=await page.evaluate(()=>window.__chamadas);const ins=c2.find(c=>c[0]==='insert:carros')[1];
   assert.equal(ins.empresa_id,'alq');assert.equal(ins.placa,'QZJ2A01');assert.equal(ins.ano,2023);assert.equal(ins.responsavel_adm,'Marcos Paulo');
   assert.ok(c2.some(c=>c[0]==='upload'));assert.equal(c2.find(c=>c[0]==='carro_documento_registrar')[1].p_tipo,'crlv');
-  assert.deepEqual(erros,[]);console.log('ok: orçamento e carro pelo RECRUTA');
+  // KM de dois carros, um deles com KM menor que o último.
+  await page.evaluate(()=>{document.querySelector('#host').replaceChildren();window.__chamadas=[];return window.mostrar({tipo:'km',registros:[{placa:'QZA3C46',km:'1.501',data:'2026-12-10',hora:'08:30'},{placa:'PHZ3B99',km:'40200',data:'2026-12-10',hora:'09:15'}]});});
+  await page.waitForSelector('text=Registrar KM de 2 carros');await page.waitForSelector('text=Não combina com o último KM');
+  await page.click('button:has-text("Registrar KM")');assert.equal(await page.evaluate(()=>window.__chamadas.filter(c=>c[0]==='frota_registrar_km').length),0);
+  await page.fill('input[name=km0]','15.010');await page.screenshot({path:path.join(prints,'recruta-km.png'),fullPage:true});
+  await page.click('button:has-text("Registrar KM")');await page.waitForSelector('text=KM registrado: QZA3C46');
+  const c3=(await page.evaluate(()=>window.__chamadas)).filter(c=>c[0]==='frota_registrar_km').map(c=>c[1]);
+  assert.deepEqual(c3.map(x=>[x.p_empresa,x.p_carro,x.p_leitura,x.p_km]),[['alq','c1','2026-12-10T12:30:00.000Z',15010],['alq','c2','2026-12-10T13:15:00.000Z',40200]]);
+  assert.deepEqual(erros,[]);console.log('ok: orçamento, carro e KM pelo RECRUTA');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

@@ -26,6 +26,12 @@ export const routes = Object.freeze({
     historico: "/historico",
     relatorios: "/relatorios",
     locatario: "/locatario",
+    agenda: "/agenda",
+    infracoes: "/infracoes",
+    revisoes: "/revisoes",
+    rastreadores: "/rastreadores",
+    oficina: "/oficina",
+    "pdv-estoque": "/pdv-estoque",
 });
 export function resolveRoute(value, base) {
     let url;

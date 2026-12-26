@@ -29,7 +29,7 @@ const stubSupabase=`export function createClient(){const t={
   assert.equal(await page.locator('#fleet-grid td[data-tp-col] small, #fleet-grid td[data-tp-col] strong').count(),0);
   // Ações e situação ficam na última coluna.
   const acoesA=page.locator('#fleet-grid tbody tr',{hasText:'AAA1A11'}).locator('td.table-actions');
-  const menuF=page.locator('#fleet-grid .tp-acoes');await page.locator('#fleet-grid tbody tr',{hasText:'AAA1A11'}).locator('td[data-tp-col]').first().click();
+  const menuF=page.locator('.tp-acoes:visible');await page.locator('#fleet-grid tbody tr',{hasText:'AAA1A11'}).locator('td[data-tp-col]').first().click();
   assert.equal(await menuF.getByRole('button',{name:'Histórico / KM'}).isEnabled(),true,'ações no menu da direita, liberadas com a linha escolhida');
   assert.equal(await acoesA.locator('select').isDisabled(),true,'carro ocupado não troca situação');
   await page.locator('#fleet-grid tbody tr',{hasText:'BBB2B22'}).locator('td[data-tp-col]').first().click();assert.equal(await menuF.getByRole('button',{name:'Registrar ocupação'}).isEnabled(),true);

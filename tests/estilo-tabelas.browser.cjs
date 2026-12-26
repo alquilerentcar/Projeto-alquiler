@@ -25,7 +25,7 @@ const stubSupabase=`export function createClient(){const t={
   await page.waitForSelector('#fleet-grid tbody tr td[data-tp-col]');await page.waitForFunction(()=>window.bgLinhaUi&&window.bgConfirmar);
   const linha=placa=>page.locator('#fleet-grid tbody tr',{hasText:placa});
   // 1) Ações da linha: saem da linha e vão para o menu da direita, que só libera com a linha escolhida.
-  const menuAcoes=page.locator('#fleet-grid .tp-acoes');await menuAcoes.waitFor({state:'visible'});
+  const menuAcoes=page.locator('.tp-acoes:visible');await menuAcoes.waitFor({state:'visible'});
   assert.equal(await linha('AAA1A11').locator('td.table-actions').isHidden(),true,'coluna de ações escondida na linha');
   const itens=['Histórico completo','Alterar locatário','Encerrar ocupação','Substituir veículo'];
   for(const t of itens)assert.equal(await menuAcoes.getByRole('button',{name:t,exact:true}).isDisabled(),true,t+' bloqueado sem linha escolhida');

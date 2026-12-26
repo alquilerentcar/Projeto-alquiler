@@ -307,7 +307,7 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   await page.screenshot({path:path.join(qa,'oficina-financeiro.png'),fullPage:true});
   assert.deepEqual(page.errors,[]);
   // Mudar o tipo da manutenção aberta (corretiva → batida), com motivo.
-  page=await open('secao=manutencoes');await page.locator('#oficina button',{hasText:'Mudar tipo'}).first().click();
+  page=await open('secao=manutencoes');assert.ok(await page.locator('#oficina .mp-grid').isVisible(),'painéis no topo das manutenções');assert.match(await page.locator('#oficina .mp-grid').innerText(),/EM ABERTO[\s\S]*CARROS COM MAIS MANUTENÇÕES/i);await page.screenshot({path:path.join(qa,'oficina-manutencoes-painel.png'),fullPage:true});await page.locator('#oficina button',{hasText:'Mudar tipo'}).first().click();
   await page.getByLabel('Novo tipo').selectOption('avaria');await page.locator('#oficina-dialog button',{hasText:'Mudar tipo'}).click();
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='oficina_manutencao_tipo').length),0,'motivo obrigatório');
   await page.getByLabel('Por que mudou').fill('Na verdade bateu o carro');await page.locator('#oficina-dialog button',{hasText:'Mudar tipo'}).click();
@@ -330,7 +330,7 @@ const routes=page=>page.route('https://qa.test/**',route=>{
   await dC.getByLabel('Placa *').fill('rst-4u56');await dC.getByLabel('Modelo').fill('HB20');await dC.getByLabel('Cliente (dono do veículo) *').fill('Ana Cliente');await dC.getByLabel('Telefone').fill('92 99777-6666');
   await dC.locator('button',{hasText:'Salvar'}).click();await page.getByText('Veículo cadastrado: RST4U56.').waitFor();
   let callC=await page.evaluate(()=>window.calls.findLast(c=>c.name==='oficina_veiculo_cliente_salvar').args);assert.equal(callC.p_id,null);assert.equal(callC.p_dados.proprietario_nome,'Ana Cliente');assert.equal(callC.p_dados.placa,'rst-4u56');
-  await page.locator('#oficina .tp-tabela tr',{hasText:'PXY1A23'}).locator('button',{hasText:'Abrir manutenção'}).click();dC=page.locator('dialog[open]');await dC.getByText('Veículo de cliente cadastrado').waitFor();
+  await page.locator('#oficina .tp-tabela tr',{hasText:'PXY1A23'}).locator('td[data-tp-col]').first().click();await page.locator('.tp-acoes:visible button',{hasText:'Abrir manutenção'}).click();dC=page.locator('dialog[open]');await dC.getByText('Veículo de cliente cadastrado').waitFor();
   assert.equal(await dC.getByLabel('Cliente (veículo de fora)').inputValue(),'CARLOS CLIENTE');assert.equal(await dC.getByLabel('Veículo (modelo e ano)').inputValue(),'FIAT UNO 2015');
   await page.screenshot({path:path.join(qa,'oficina-veiculo-cliente-manutencao.png')});
   // Placa nova de fora: abre a manutenção e já salva o veículo do cliente.

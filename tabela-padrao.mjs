@@ -54,11 +54,8 @@ const CSS=`
 .tp-tabela tbody td,.tp-auto tbody td{padding:5px 9px!important;font-size:13px;line-height:1.3}
 .tp-auto thead th{padding:6px 9px!important;background:#f3f5f9}
 .tp-btn{border-radius:0!important}
-.tp-layout{display:grid;grid-template-columns:minmax(0,1fr) 188px;align-items:stretch}
-.tp-layout.tp-sem-acoes{display:block}
-.tp-layout>.table-scroll{border-right:0!important}
-.tp-acoes{position:relative;display:flex;flex-direction:column;align-self:stretch;overflow:auto;border:1px solid #c9d1de;background:#f3f5f9;font-size:13px;min-height:0}
-.tp-acoes>div:last-child{flex:1 1 auto}
+.tp-acoes{position:fixed;right:0;top:var(--tp-topo,0px);bottom:0;width:188px;z-index:40;display:flex;flex-direction:column;overflow:auto;border-left:1px solid #c9d1de;background:#f3f5f9;font-size:13px}
+html.tp-barra-direita body{padding-right:196px}
 .tp-acoes[hidden]{display:none}
 .tp-acoes h4{margin:0;padding:7px 10px;font-size:11px;font-weight:750;letter-spacing:.04em;color:#46536a;border-bottom:1px solid #c9d1de}
 .tp-acoes-sel{padding:8px 10px;border-bottom:1px solid #c9d1de;min-height:40px;color:#5b6577;overflow-wrap:anywhere}
@@ -71,7 +68,7 @@ const CSS=`
 .tp-com-acoes td.table-actions,.tp-com-acoes th.tp-th-acao{display:none!important}
 tr.tp-linha-sel>td{background:#eaf0ff!important}
 tr.tp-linha-sel>td.tp-sel{outline:2px solid var(--ui-accent,#1d3fa8);outline-offset:-2px}
-@media(max-width:700px){.tp-layout{display:block}.tp-acoes{margin-top:8px}}
+@media(max-width:700px){.tp-acoes{left:0;right:0;top:auto;width:auto;max-height:45vh;border-left:0;border-top:1px solid #c9d1de}html.tp-barra-direita body{padding-right:0;padding-bottom:46vh}}
 
 .tp-auto tbody td{cursor:cell}
 .tp-auto thead th:first-child,.tp-auto tbody td:first-child{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--ui-border,#d6dbe4)}
@@ -96,24 +93,34 @@ function acoesDaLinha(tr){const out=[];
   const t=(e.textContent||'').replace(/\s+/g,' ').trim()||e.getAttribute('aria-label')||e.title;if(!t)continue;
   out.push({t,off:e.disabled||e.getAttribute('aria-disabled')==='true',tom:e.dataset.actionTone,run:()=>e.click()});}
  return out;}
+const laterais=new Set();let vigiaLaterais=null;
+function reavaliarLaterais(){let ativo=null;
+ for(const l of laterais){if(!l.table.isConnected){l.aside.remove();laterais.delete(l);continue;}
+  if(!ativo&&l.tem()&&l.table.offsetParent!==null)ativo=l;}
+ for(const l of laterais){const on=l===ativo;l.aside.hidden=!on;l.table.classList.toggle('tp-com-acoes',on);}
+ document.documentElement.classList.toggle('tp-barra-direita',!!ativo);
+ if(ativo){const bt=document.querySelector('.bt');document.documentElement.style.setProperty('--tp-topo',(bt?Math.max(0,Math.round(bt.getBoundingClientRect().bottom)):0)+'px');}}
+// A barra de ações fica fixa na lateral direita, do alto ao fim da tela, e só uma por vez (a da tabela que está na tela).
 export function acoesLateral(table,sc,{resumo,aoLimpar}={}){
- const lay=criar('div',null,'tp-layout tp-sem-acoes'),aside=criar('aside',null,'tp-acoes'),cab=criar('h4','AÇÕES'),resumoEl=criar('div',null,'tp-acoes-sel'),lista=criar('div');
- aside.hidden=true;aside.setAttribute('aria-label','Ações da linha escolhida');resumoEl.setAttribute('aria-live','polite');aside.append(cab,resumoEl,lista);aside.addEventListener('keydown',e=>{if(e.key==='Escape'&&linha){e.preventDefault();if(aoLimpar)aoLimpar();else{linha=null;atualizar();}}});
- let linha=null,montado=false;
+ const aside=criar('aside',null,'tp-acoes'),cab=criar('h4','AÇÕES'),resumoEl=criar('div',null,'tp-acoes-sel'),lista=criar('div');
+ aside.hidden=true;aside.setAttribute('aria-label','Ações da linha escolhida');resumoEl.setAttribute('aria-live','polite');aside.append(cab,resumoEl,lista);
+ aside.addEventListener('keydown',e=>{if(e.key==='Escape'&&linha){e.preventDefault();if(aoLimpar)aoLimpar();else{linha=null;atualizar();}}});
+ let linha=null,temAcoes=false;const reg={table,aside,tem:()=>temAcoes};laterais.add(reg);document.body.append(aside);
+ if(!vigiaLaterais)vigiaLaterais=setInterval(reavaliarLaterais,500);
  const linhasTodas=()=>[...(table.tBodies[0]?.rows||[])].filter(r=>!(r.cells.length===1&&r.cells[0].colSpan>1)&&r.querySelector('td.table-actions'));
  const vis=r=>r.style.display!=='none'&&!r.hidden;
  function atualizar(){
   if(linha&&(!linha.isConnected||!vis(linha)))linha=null;
   table.querySelectorAll('tr.tp-linha-sel').forEach(r=>{if(r!==linha)r.classList.remove('tp-linha-sel');});if(linha)linha.classList.add('tp-linha-sel');
-  const modelo=linha||linhasTodas().find(vis);
-  const tem=!!modelo;if(tem&&!montado&&sc.isConnected){sc.replaceWith(lay);lay.append(sc,aside);montado=true;}aside.hidden=!tem;lay.classList.toggle('tp-sem-acoes',!tem);table.classList.toggle('tp-com-acoes',tem);
-  if(!tem){lista.replaceChildren();return;}
+  const modelo=linha||linhasTodas().find(vis);temAcoes=!!modelo;
+  if(!temAcoes){lista.replaceChildren();reavaliarLaterais();return;}
   const ci=[...modelo.cells].indexOf(modelo.querySelector('td.table-actions'));const th=table.tHead?.rows[0]?.cells[ci];if(th)th.classList.add('tp-th-acao');
   const itens=acoesDaLinha(modelo);
   resumoEl.replaceChildren();
   if(linha){const b=criar('b',(resumo?resumo(linha):[...linha.cells].slice(0,2).map(c=>c.textContent.trim()).filter(Boolean).join(' · '))||'Linha escolhida');resumoEl.append(b);}else resumoEl.textContent='Clique numa célula para escolher a linha';
   lista.replaceChildren(...itens.map(i=>{if(i.rotulo)return criar('div',i.rotulo,'tp-acoes-grupo');const b=criar('button',i.t);b.type='button';b.disabled=!linha||i.off;if(i.tom)b.dataset.tom=i.tom;if(!linha)b.title='Escolha uma linha na tabela';
-   b.onclick=()=>{const antes=linha;i.run();setTimeout(atualizar,0);if(antes)antes.classList.add('tp-linha-sel');};return b;}));}
+   b.onclick=()=>{const antes=linha;i.run();setTimeout(atualizar,0);if(antes)antes.classList.add('tp-linha-sel');};return b;}));
+  reavaliarLaterais();}
  return {escolher(tr){linha=tr||null;atualizar();},atualizar,linha:()=>linha};}
 
 export function tabelaPadrao({id,colunas,acoes,aoAbrir,vazio='Nada para mostrar.',arquivo}){

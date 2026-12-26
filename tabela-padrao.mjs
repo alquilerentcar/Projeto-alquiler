@@ -54,10 +54,11 @@ const CSS=`
 .tp-tabela tbody td,.tp-auto tbody td{padding:5px 9px!important;font-size:13px;line-height:1.3}
 .tp-auto thead th{padding:6px 9px!important;background:#f3f5f9}
 .tp-btn{border-radius:0!important}
-.tp-layout{display:grid;grid-template-columns:minmax(0,1fr) 188px;align-items:start}
+.tp-layout{display:grid;grid-template-columns:minmax(0,1fr) 188px;align-items:stretch}
 .tp-layout.tp-sem-acoes{display:block}
 .tp-layout>.table-scroll{border-right:0!important}
-.tp-acoes{position:sticky;top:8px;border:1px solid #c9d1de;background:#f3f5f9;font-size:13px;min-height:120px}
+.tp-acoes{position:relative;display:flex;flex-direction:column;align-self:stretch;overflow:auto;border:1px solid #c9d1de;background:#f3f5f9;font-size:13px;min-height:0}
+.tp-acoes>div:last-child{flex:1 1 auto}
 .tp-acoes[hidden]{display:none}
 .tp-acoes h4{margin:0;padding:7px 10px;font-size:11px;font-weight:750;letter-spacing:.04em;color:#46536a;border-bottom:1px solid #c9d1de}
 .tp-acoes-sel{padding:8px 10px;border-bottom:1px solid #c9d1de;min-height:40px;color:#5b6577;overflow-wrap:anywhere}
@@ -70,7 +71,7 @@ const CSS=`
 .tp-com-acoes td.table-actions,.tp-com-acoes th.tp-th-acao{display:none!important}
 tr.tp-linha-sel>td{background:#eaf0ff!important}
 tr.tp-linha-sel>td.tp-sel{outline:2px solid var(--ui-accent,#1d3fa8);outline-offset:-2px}
-@media(max-width:700px){.tp-layout{display:block}.tp-acoes{position:static;margin-top:8px}}
+@media(max-width:700px){.tp-layout{display:block}.tp-acoes{margin-top:8px}}
 
 .tp-auto tbody td{cursor:cell}
 .tp-auto thead th:first-child,.tp-auto tbody td:first-child{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--ui-border,#d6dbe4)}

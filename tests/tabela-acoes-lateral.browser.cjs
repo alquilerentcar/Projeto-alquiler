@@ -8,7 +8,7 @@ const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><link 
 </section></main>
 <script type="module">
 window.log=[];
-const dados=[['#32','QZA3C46 · Gol','Aberta','7.766,00'],['#31','QZZ7H18 · Gol','Concluída','1.240,00']];
+const dados=[['#32','QZA3C46 · Gol','Aberta','7.766,00'],['#31','QZZ7H18 · Gol','Concluída','1.240,00']];window.muitas=()=>window.desenhar(Array.from({length:60},(_,i)=>['#'+(100-i),'AAA'+i+' · Gol','Aberta',String(i)]));
 window.desenhar=lista=>{const tb=document.querySelector('#t1 tbody');tb.replaceChildren();for(const l of lista){const tr=document.createElement('tr');for(const v of l){const td=document.createElement('td');td.textContent=v;tr.append(td);}
  const a=document.createElement('td');a.className='table-actions';
  const b1=document.createElement('button');b1.textContent='Orçamento';b1.onclick=()=>window.log.push('orcamento '+l[0]);
@@ -46,6 +46,12 @@ const m=await import('/ui-plus.mjs');m.iniciar();window.pronto=true;
   // Outra linha.
   await page.locator('#t1 tbody tr:nth-child(2) td:nth-child(1)').click();await aside.locator('button',{hasText:'Orçamento'}).click();
   assert.equal((await page.evaluate(()=>window.log)).pop(),'orcamento #31');
+  // Tabela comprida: a tabela rola por dentro e o menu fica parado.
+  await page.evaluate(()=>window.muitas());await page.waitForTimeout(300);await page.locator('#t1 tbody tr:nth-child(3) td:nth-child(2)').click();
+  const topo0=(await aside.boundingBox()).y,rolo=await page.evaluate(()=>{const sc=document.querySelector('#t1').closest('.table-scroll');sc.scrollTop=600;return sc.scrollTop;});await page.waitForTimeout(100);
+  assert.ok(rolo>0,'a tabela rolou');assert.equal((await aside.boundingBox()).y,topo0,'o menu não se mexe');
+  const alt=await aside.boundingBox(),altT=await page.locator('#t1').locator('xpath=ancestor::div[contains(@class,"table-scroll")]').boundingBox();assert.ok(Math.abs(alt.height-altT.height)<=2,'menu com a mesma altura da tabela (do início ao fim)');
+  await page.evaluate(()=>window.desenhar([['#32','QZA3C46 · Gol','Aberta','7,00'],['#31','QZZ7H18 · Gol','Concluída','1,00']]));await page.waitForTimeout(300);await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();
   // Esc tira a escolha.
   await page.keyboard.press('Escape');for(let i=0;i<4;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'Esc bloqueia de novo');
   // A tela redesenha: a escolha some e o menu continua.

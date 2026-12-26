@@ -33,16 +33,19 @@ const m=await import('/ui-plus.mjs');m.iniciar();window.pronto=true;
   assert.equal(await page.locator('.tp-acoes').count(),2,'cada tabela melhorada tem a sua barra');
   const box=await aside.boundingBox(),tab=await page.locator('#t1').boundingBox();assert.ok(box.x>=tab.x+tab.width-2,'menu fica à direita da tabela');assert.ok(Math.abs(box.x+box.width-1280)<=1&&Math.abs(box.height-800)<=1,'menu do alto ao fim da tela, colado na direita');
   assert.equal(await page.locator('#t1 td.table-actions').first().isVisible(),false,'coluna de ações sai da linha');
-  const botoes=aside.locator('button');assert.deepEqual(await botoes.allInnerTexts(),['Orçamento','Lançar peça','Concluir','Cancelar']);
-  for(let i=0;i<4;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'sem linha escolhida, tudo bloqueado');
+  const botoes=aside.locator('button');assert.deepEqual(await botoes.allInnerTexts(),['Ver','Copiar linha','Orçamento','Lançar peça','Concluir','Cancelar']);
+  for(let i=0;i<6;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'sem linha escolhida, tudo bloqueado');
   // Escolhe uma célula: libera.
   await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();
-  for(let i=0;i<4;i++)assert.equal(await botoes.nth(i).isDisabled(),false,'com linha escolhida, libera');
+  for(let i=0;i<6;i++)assert.equal(await botoes.nth(i).isDisabled(),false,'com linha escolhida, libera');
   assert.match(await page.locator('.tp-acoes:visible .tp-acoes-sel').innerText(),/#32 · QZA3C46/);
   assert.equal(await page.locator('#t1 tr.tp-linha-sel').count(),1);
   // Cada botão aciona o original daquela linha.
-  await botoes.nth(0).click();await botoes.nth(1).click();await botoes.nth(2).click();
+  await botoes.nth(2).click();await botoes.nth(3).click();await botoes.nth(4).click();
   assert.deepEqual(await page.evaluate(()=>window.log),['orcamento #32','peca #32','situacao #32 concluida']);
+  // "Ver" mostra todos os dados da linha.
+  await aside.getByRole('button',{name:'Ver',exact:true}).click();const ver=page.locator('#tp-ver[open]');await ver.waitFor();
+  assert.match(await ver.innerText(),/Veículo[\s\S]*QZA3C46 · Gol/);await ver.getByRole('button',{name:'Fechar'}).click();
   // Outra linha.
   await page.locator('#t1 tbody tr:nth-child(2) td:nth-child(1)').click();await aside.locator('button',{hasText:'Orçamento'}).click();
   assert.equal((await page.evaluate(()=>window.log)).pop(),'orcamento #31');
@@ -51,14 +54,18 @@ const m=await import('/ui-plus.mjs');m.iniciar();window.pronto=true;
   const antes=await aside.boundingBox();await page.evaluate(()=>{window.scrollTo(0,99999);document.querySelector('#t1').closest('.table-scroll').scrollTop=600;});await page.waitForTimeout(150);
   const depois=await aside.boundingBox();assert.equal(depois.y,antes.y,'o menu não se mexe');assert.ok(Math.abs(depois.height-800)<=1);
   await page.evaluate(()=>window.desenhar([['#32','QZA3C46 · Gol','Aberta','7,00'],['#31','QZZ7H18 · Gol','Concluída','1,00']]));await page.waitForTimeout(300);await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();
+  // Tabela sem botões também ganha a barra, com Ver e Copiar linha; a barra acompanha a tabela escolhida.
+  await page.locator('#t2 tbody td').first().click();assert.deepEqual(await aside.locator('button').allInnerTexts(),['Ver','Copiar linha']);
+  assert.equal(await page.locator('#t1 tr.tp-linha-sel').count(),0,'a escolha da outra tabela é limpa');
+  await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();assert.equal((await aside.locator('button').allInnerTexts()).length,6);
   // Esc tira a escolha.
-  await page.keyboard.press('Escape');for(let i=0;i<4;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'Esc bloqueia de novo');
+  await page.keyboard.press('Escape');for(let i=0;i<6;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'Esc bloqueia de novo');
   // A tela redesenha: a escolha some e o menu continua.
   await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();
   await page.evaluate(()=>window.desenhar([['#40','AAA1A11 · Ka','Aberta','10,00']]));await page.waitForTimeout(300);
   assert.equal(await botoes.nth(0).isDisabled(),true,'linha sumiu, bloqueia');assert.equal(await aside.isVisible(),true);
-  // Tabela sem linhas com ações: menu some e a tabela ocupa tudo.
-  await page.evaluate(()=>window.desenhar([]));await page.waitForTimeout(300);assert.equal(await aside.isVisible(),false);
+  // Primeira tabela vazia: a barra passa a ser a da outra tabela (Ver e Copiar linha).
+  await page.evaluate(()=>window.desenhar([]));await page.waitForTimeout(700);assert.deepEqual(await aside.locator('button').allInnerTexts(),['Ver','Copiar linha']);
   assert.deepEqual(erros,[],'sem erros na página');
   console.log('browser ok: menu de ações à direita nas tabelas');
  }finally{await browser.close();}

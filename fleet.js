@@ -2,7 +2,7 @@ import {vehicleMileage} from './relatorios-frota.mjs';
 import {vehicleSituation} from './veiculos-situacao.mjs';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
-import {tabelaPadrao} from "./tabela-padrao.mjs?v=20261130";
+import {tabelaPadrao} from "./tabela-padrao.mjs?v=20261226-menu";
 
 const db = createClient("https://xtelzwclrzzlsqjecscl.supabase.co", "sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3");
 await requireAuth(db);

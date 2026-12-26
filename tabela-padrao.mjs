@@ -48,6 +48,31 @@ const CSS=`
 .tp-tabela thead th{padding:0!important}
 .tp-tabela tbody td{padding:7px 12px!important;vertical-align:middle;line-height:1.35}
 .tp-barra-auto{margin:6px 0 8px}
+.tp-celula{border-radius:0!important;border-style:solid!important;background:#fff}
+.tp-scroll,.table-scroll.tp-scroll-auto{border-radius:0!important;border:1px solid #c9d1de!important}
+.tp-tabela th,.tp-tabela td,.tp-auto th,.tp-auto td{border-bottom:1px solid #d9dfe9!important;border-right:1px solid #e3e8f0!important}
+.tp-tabela tbody td,.tp-auto tbody td{padding:5px 9px!important;font-size:13px;line-height:1.3}
+.tp-auto thead th{padding:6px 9px!important;background:#f3f5f9}
+.tp-btn{border-radius:0!important}
+.tp-layout{display:grid;grid-template-columns:minmax(0,1fr) 188px;align-items:stretch}
+.tp-layout.tp-sem-acoes{display:block}
+.tp-layout>.table-scroll{border-right:0!important}
+.tp-acoes{position:relative;display:flex;flex-direction:column;align-self:stretch;overflow:auto;border:1px solid #c9d1de;background:#f3f5f9;font-size:13px;min-height:0}
+.tp-acoes>div:last-child{flex:1 1 auto}
+.tp-acoes[hidden]{display:none}
+.tp-acoes h4{margin:0;padding:7px 10px;font-size:11px;font-weight:750;letter-spacing:.04em;color:#46536a;border-bottom:1px solid #c9d1de}
+.tp-acoes-sel{padding:8px 10px;border-bottom:1px solid #c9d1de;min-height:40px;color:#5b6577;overflow-wrap:anywhere}
+.tp-acoes-sel b{color:#17243b;font-weight:700}
+.tp-acoes-grupo{padding:6px 10px 3px;font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:#46536a;background:#eaeef5;border-bottom:1px solid #dde3ec}
+.tp-acoes button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dde3ec;border-radius:0;background:transparent;padding:7px 10px;font:inherit;font-size:13px;color:#17243b;cursor:pointer;min-height:0}
+.tp-acoes button:hover:not(:disabled),.tp-acoes button:focus-visible:not(:disabled){background:#e4ecff;outline:none}
+.tp-acoes button:disabled{color:#9aa4b5;cursor:not-allowed}
+.tp-acoes button[data-tom="danger"]:not(:disabled){color:#b42318}
+.tp-com-acoes td.table-actions,.tp-com-acoes th.tp-th-acao{display:none!important}
+tr.tp-linha-sel>td{background:#eaf0ff!important}
+tr.tp-linha-sel>td.tp-sel{outline:2px solid var(--ui-accent,#1d3fa8);outline-offset:-2px}
+@media(max-width:700px){.tp-layout{display:block}.tp-acoes{margin-top:8px}}
+
 .tp-auto tbody td{cursor:cell}
 .tp-auto thead th:first-child,.tp-auto tbody td:first-child{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--ui-border,#d6dbe4)}
 .tp-auto tbody td:first-child{background:#fff}.tp-auto tbody tr:nth-child(even) td:first-child{background:#fafbfd}.tp-auto tbody tr:hover td:first-child{background:#f1f5ff}
@@ -61,6 +86,36 @@ const CSS=`
 `;
 function estilo(){if(document.getElementById('tabela-padrao-css'))return;const s=document.createElement('style');s.id='tabela-padrao-css';s.textContent=CSS;document.head.append(s);}
 
+// ===== Ações da linha no menu da direita =====
+// Os botões que a tela já põe na coluna de ações ficam escondidos e aparecem num menu à direita, que só libera com uma linha escolhida
+// (clicar numa célula escolhe a linha). Clicar no item do menu aciona o botão original, então permissões e regras seguem iguais.
+function acoesDaLinha(tr){const out=[];
+ for(const td of tr.querySelectorAll('td.table-actions'))for(const e of td.querySelectorAll('button,a[href],select')){
+  if(e.classList.contains('la-mais-btn'))continue;
+  if(e.tagName==='SELECT'){const rot=(e.options[0]&&!e.options[0].value?e.options[0].textContent:e.getAttribute('aria-label')||'').replace(/[….]+$/,'').replace(/\s+da manuten.*$/i,'').trim();if(rot)out.push({rotulo:rot});for(const o of e.options){if(!o.value)continue;out.push({t:o.textContent.trim(),off:o.disabled||e.disabled,run:()=>{e.value=o.value;e.dispatchEvent(new Event('change',{bubbles:true}));}});}continue;}
+  const t=(e.textContent||'').replace(/\s+/g,' ').trim()||e.getAttribute('aria-label')||e.title;if(!t)continue;
+  out.push({t,off:e.disabled||e.getAttribute('aria-disabled')==='true',tom:e.dataset.actionTone,run:()=>e.click()});}
+ return out;}
+export function acoesLateral(table,sc,{resumo,aoLimpar}={}){
+ const lay=criar('div',null,'tp-layout tp-sem-acoes'),aside=criar('aside',null,'tp-acoes'),cab=criar('h4','AÇÕES'),resumoEl=criar('div',null,'tp-acoes-sel'),lista=criar('div');
+ aside.hidden=true;aside.setAttribute('aria-label','Ações da linha escolhida');resumoEl.setAttribute('aria-live','polite');aside.append(cab,resumoEl,lista);aside.addEventListener('keydown',e=>{if(e.key==='Escape'&&linha){e.preventDefault();if(aoLimpar)aoLimpar();else{linha=null;atualizar();}}});
+ let linha=null,montado=false;
+ const linhasTodas=()=>[...(table.tBodies[0]?.rows||[])].filter(r=>!(r.cells.length===1&&r.cells[0].colSpan>1)&&r.querySelector('td.table-actions'));
+ const vis=r=>r.style.display!=='none'&&!r.hidden;
+ function atualizar(){
+  if(linha&&(!linha.isConnected||!vis(linha)))linha=null;
+  table.querySelectorAll('tr.tp-linha-sel').forEach(r=>{if(r!==linha)r.classList.remove('tp-linha-sel');});if(linha)linha.classList.add('tp-linha-sel');
+  const modelo=linha||linhasTodas().find(vis);
+  const tem=!!modelo;if(tem&&!montado&&sc.isConnected){sc.replaceWith(lay);lay.append(sc,aside);montado=true;}aside.hidden=!tem;lay.classList.toggle('tp-sem-acoes',!tem);table.classList.toggle('tp-com-acoes',tem);
+  if(!tem){lista.replaceChildren();return;}
+  const ci=[...modelo.cells].indexOf(modelo.querySelector('td.table-actions'));const th=table.tHead?.rows[0]?.cells[ci];if(th)th.classList.add('tp-th-acao');
+  const itens=acoesDaLinha(modelo);
+  resumoEl.replaceChildren();
+  if(linha){const b=criar('b',(resumo?resumo(linha):[...linha.cells].slice(0,2).map(c=>c.textContent.trim()).filter(Boolean).join(' · '))||'Linha escolhida');resumoEl.append(b);}else resumoEl.textContent='Clique numa célula para escolher a linha';
+  lista.replaceChildren(...itens.map(i=>{if(i.rotulo)return criar('div',i.rotulo,'tp-acoes-grupo');const b=criar('button',i.t);b.type='button';b.disabled=!linha||i.off;if(i.tom)b.dataset.tom=i.tom;if(!linha)b.title='Escolha uma linha na tabela';
+   b.onclick=()=>{const antes=linha;i.run();setTimeout(atualizar,0);if(antes)antes.classList.add('tp-linha-sel');};return b;}));}
+ return {escolher(tr){linha=tr||null;atualizar();},atualizar,linha:()=>linha};}
+
 export function tabelaPadrao({id,colunas,acoes,aoAbrir,vazio='Nada para mostrar.',arquivo}){
  estilo();
  const chave='bgsys:tabela:'+id,pref=ler(chave)||{},rol=lerS(chave+':rolagem')||{};
@@ -70,14 +125,14 @@ export function tabelaPadrao({id,colunas,acoes,aoAbrir,vazio='Nada para mostrar.
  btCols.setAttribute('aria-haspopup','true');btCols.setAttribute('aria-expanded','false');
  const painelCols=criar('div',null,'tp-colunas');painelCols.hidden=true;
  const scroll=criar('div',null,'table-scroll tp-scroll'),table=criar('table',null,'tp-tabela');table.dataset.semCartoes='';scroll.append(table);scroll.tabIndex=-1;
- celulaInfo.dataset.dica='Clique numa célula para ver o conteúdo inteiro'+(aoAbrir?' · duplo clique abre o item':'');ferr.append(contagem,btCols,btCsv);barra.append(celulaInfo,ferr);el.append(barra,painelCols,scroll);
+ celulaInfo.dataset.dica='Clique numa célula para ver o conteúdo inteiro'+(aoAbrir?' · duplo clique abre o item':'');ferr.append(contagem,btCols,btCsv);barra.append(celulaInfo,ferr);el.append(barra,painelCols,scroll);const lateral=acoes?acoesLateral(table,scroll,{aoLimpar:()=>mostrarCelula(null)}):null;
  const salvarPref=()=>gravar(chave,{ocultas:[...ocultas],ordem});
  const visiveis=()=>colunas.filter(c=>!ocultas.has(c.k));
  const ordenadas=()=>{if(!ordem)return linhas;const c=colunas.find(x=>x.k===ordem.k);if(!c)return linhas;const f=c.ordem||c.valor,dir=ordem.dir==='desc'?-1:1;
   return linhas.map((r,i)=>[r,i]).sort((a,b)=>comparar(f(a[0]),f(b[0]))*dir||a[1]-b[1]).map(x=>x[0]);};
 
  // Barra da célula: mostra o conteúdo inteiro da célula escolhida, com botão Copiar.
- function mostrarCelula(td){table.querySelectorAll('td.tp-sel').forEach(x=>x.classList.remove('tp-sel'));celulaInfo.replaceChildren();sel=td||null;if(!td)return;
+ function mostrarCelula(td){table.querySelectorAll('td.tp-sel').forEach(x=>x.classList.remove('tp-sel'));celulaInfo.replaceChildren();sel=td||null;lateral?.escolher(td?td.parentElement:null);if(!td)return;
   td.classList.add('tp-sel');const col=td.dataset.tpCol?colunas.find(c=>c.k===td.dataset.tpCol):null;if(!col)return;
   const txt=td.textContent,copiar=criar('button','Copiar','btn btn-quiet tp-btn');copiar.type='button';
   copiar.onclick=async()=>{try{await navigator.clipboard.writeText(txt);copiar.textContent='Copiado';}catch{const r=document.createRange();r.selectNodeContents(td);const s=getSelection();s.removeAllRanges();s.addRange(r);copiar.textContent='Selecionado';}setTimeout(()=>{copiar.textContent='Copiar';},1500);};
@@ -93,7 +148,7 @@ export function tabelaPadrao({id,colunas,acoes,aoAbrir,vazio='Nada para mostrar.
    if(acoes){const td=criar('td',null,'table-actions');td.append(...(acoes(r)||[]));tr.append(td);}
    tbody.append(tr);}
   if(!lista.length){const tr=criar('tr'),td=criar('td',vazio);td.colSpan=cols.length+(acoes?1:0);tr.append(td);tbody.append(tr);}
-  table.replaceChildren(thead,tbody);contagem.textContent=lista.length===1?'1 linha':lista.length+' linhas';mostrarCelula(null);}
+  table.replaceChildren(thead,tbody);contagem.textContent=lista.length===1?'1 linha':lista.length+' linhas';mostrarCelula(null);lateral?.atualizar();}
 
  table.addEventListener('click',e=>{const td=e.target.closest('td[data-tp-col]');if(td&&!e.target.closest('button,a,input,select')){mostrarCelula(td);td.focus({preventScroll:true});}});
  table.addEventListener('dblclick',e=>{const tr=e.target.closest('tbody tr');if(aoAbrir&&tr?._tpLinha&&!e.target.closest('button,a,input,select'))aoAbrir(tr._tpLinha);});
@@ -132,7 +187,7 @@ const num=t=>{t=t.trim();if(!t||t==='—')return null;let m=t.match(/^(\d{2})\/(
 export function podeMelhorar(table){
  if(!(table instanceof HTMLTableElement)||table.dataset.tpAuto||table.classList.contains('tp-tabela')||table.dataset.semPadrao!==undefined)return false;
  const sc=table.closest('.table-scroll');if(!sc||table.closest('dialog')||!table.tHead?.rows[0])return false;
- if(table.tHead.rows[0].cells.length<4||table.tBodies[0]?.querySelector('input:not([type=checkbox]),select,textarea'))return false;
+ if(table.tHead.rows[0].cells.length<4||table.tBodies[0]?.querySelector('td:not(.table-actions) input:not([type=checkbox]),td:not(.table-actions) select,td:not(.table-actions) textarea'))return false;
  return true;}
 export function melhorarTabela(table){
  if(!podeMelhorar(table))return;estilo();
@@ -144,6 +199,7 @@ export function melhorarTabela(table){
  const barra=criar('div',null,'tp-barra tp-barra-auto'),celulaInfo=criar('div',null,'tp-celula'),ferr=criar('div',null,'tp-ferramentas'),contagem=criar('span',null,'tp-contagem');
  const btCols=criar('button','Colunas','btn btn-quiet tp-btn'),btCsv=criar('button','Baixar planilha','btn btn-quiet tp-btn'),painel=criar('div',null,'tp-colunas');btCols.type=btCsv.type='button';painel.hidden=true;
  celulaInfo.dataset.dica='Clique numa célula para ver o conteúdo inteiro';ferr.append(contagem,btCols,btCsv);barra.append(celulaInfo,ferr,painel);sc.before(barra);
+ const lateral=acoesLateral(table,sc,{aoLimpar:()=>mostrar(null)});
  const estiloOc=criar('style');document.head.append(estiloOc);
  const aplicarOcultas=()=>{estiloOc.textContent=[...ocultas].map(i=>`table[data-tp-auto="${n}"] tr>:nth-child(${Number(i)+1}){display:none}`).join('\n');};
  const salvar=()=>gravar(chave,{ocultas:[...ocultas],ordem});
@@ -164,7 +220,7 @@ export function melhorarTabela(table){
   if(lista.some((r,k)=>r!==rs[k])){ordenando=true;tb.append(...lista);setTimeout(()=>{ordenando=false;},0);}
   atualizar();}
  // Célula escolhida.
- function mostrar(td){table.querySelectorAll('td.tp-sel').forEach(x=>x.classList.remove('tp-sel'));celulaInfo.replaceChildren();sel=td||null;if(!td)return;td.classList.add('tp-sel');td.tabIndex=-1;
+ function mostrar(td){table.querySelectorAll('td.tp-sel').forEach(x=>x.classList.remove('tp-sel'));celulaInfo.replaceChildren();sel=td||null;lateral.escolher(td?td.parentElement:null);if(!td)return;td.classList.add('tp-sel');td.tabIndex=-1;
   const i=[...td.parentElement.cells].indexOf(td),txt=td.textContent.trim(),copiar=criar('button','Copiar','btn btn-quiet tp-btn');copiar.type='button';
   copiar.onclick=async()=>{try{await navigator.clipboard.writeText(txt);copiar.textContent='Copiado';}catch{copiar.textContent='Selecione e copie';}setTimeout(()=>{copiar.textContent='Copiar';},1500);};
   celulaInfo.append(criar('b',titulos[i]||''),criar('span',txt||'—','tp-celula-texto'),copiar);}
@@ -190,9 +246,10 @@ export function melhorarTabela(table){
   const a=criar('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt+'\r\n'],{type:'text/csv;charset=utf-8'}));a.download=nome+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
  // A tela redesenha as linhas: mantém a ordem escolhida e a contagem.
  let agendado=false;
- new MutationObserver(()=>{if(ordenando||agendado)return;agendado=true;requestAnimationFrame(()=>{agendado=false;if(!table.isConnected)return;if(sel&&!sel.isConnected)mostrar(null);if(ordem)ordenar();else atualizar();});})
+ new MutationObserver(()=>{if(ordenando||agendado)return;agendado=true;requestAnimationFrame(()=>{agendado=false;if(!table.isConnected)return;if(sel&&!sel.isConnected)mostrar(null);if(ordem)ordenar();else atualizar();lateral.atualizar();});})
   .observe(table,{childList:true,subtree:true,attributes:true,attributeFilter:['style','hidden']});
  // Se a tabela sair da tela, a barra sai junto.
- const vigia=setInterval(()=>{if(!table.isConnected){barra.remove();estiloOc.remove();clearInterval(vigia);}},3000);
+ const vigia=setInterval(()=>{if(!table.isConnected){barra.remove();estiloOc.remove();lateral.atualizar();clearInterval(vigia);}},3000);
  aplicarOcultas();if(ordem)ordenar();else{marcarSeta();atualizar();}
+ lateral.atualizar();
 }

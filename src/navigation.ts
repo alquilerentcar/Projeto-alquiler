@@ -26,6 +26,12 @@ export const routes: Readonly<Record<string, string>> = Object.freeze({
   historico: "/historico",
   relatorios: "/relatorios",
   locatario: "/locatario",
+  agenda: "/agenda",
+  infracoes: "/infracoes",
+  revisoes: "/revisoes",
+  rastreadores: "/rastreadores",
+  oficina: "/oficina",
+  "pdv-estoque": "/pdv-estoque",
 });
 export function resolveRoute(value: string, base: string): string | null {
   let url: URL;

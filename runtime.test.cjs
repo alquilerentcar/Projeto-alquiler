@@ -15,6 +15,12 @@ test("rotas preservam filtros e recusam destinos externos e caminhos desconhecid
     resolveRoute("/financeiro?secao=extras", base),
     "/financeiro?secao=extras",
   );
+  assert.equal(
+    resolveRoute("/oficina.html?secao=estoque", base),
+    "/oficina?secao=estoque",
+  );
+  for (const tela of ["agenda", "infracoes", "revisoes", "rastreadores", "pdv-estoque"])
+    assert.equal(resolveRoute("/" + tela + ".html", base), "/" + tela);
   for (const value of [
     "https://outro.example/clientes",
     "//outro.example/clientes",

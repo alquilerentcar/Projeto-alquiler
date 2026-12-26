@@ -1,5 +1,5 @@
 import {celebrar} from './celebrar.mjs?v=20261128';
-import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-barra';
+import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-todas';
 import {selectableRentalCars,rentalVehicleState,prepareRentalVehicle} from './locacao-veiculos.mjs';
 import {rentalFlow,withFlowFlags} from './locacao-fluxo.mjs';
 import {createOperationDialog} from './locacao-etapa-dialog.mjs';

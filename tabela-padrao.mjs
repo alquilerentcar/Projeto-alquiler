@@ -67,6 +67,12 @@ html.tp-barra-direita body{padding-right:196px}
 .tp-acoes button[data-tom="danger"]:not(:disabled){color:#b42318}
 .tp-com-acoes td.table-actions,.tp-com-acoes th.tp-th-acao{display:none!important}
 tr.tp-linha-sel>td{background:#eaf0ff!important}
+.tp-ver{border:1px solid #c9d1de;border-radius:0;padding:16px 18px;max-width:min(560px,92vw);max-height:80vh;overflow:auto}
+.tp-ver::backdrop{background:rgba(11,20,38,.45)}
+.tp-ver h3{margin:0 0 10px;font-size:16px}
+.tp-ver dl{display:grid;grid-template-columns:minmax(110px,max-content) 1fr;gap:0;margin:0 0 14px;border:1px solid #d9dfe9}
+.tp-ver dt,.tp-ver dd{margin:0;padding:6px 10px;border-bottom:1px solid #e3e8f0;font-size:13px;overflow-wrap:anywhere}
+.tp-ver dt{background:#f3f5f9;font-weight:700;color:#46536a;border-right:1px solid #e3e8f0}
 tr.tp-linha-sel>td.tp-sel{outline:2px solid var(--ui-accent,#1d3fa8);outline-offset:-2px}
 @media(max-width:700px){.tp-acoes{left:0;right:0;top:auto;width:auto;max-height:45vh;border-left:0;border-top:1px solid #c9d1de}html.tp-barra-direita body{padding-right:0;padding-bottom:46vh}}
 
@@ -86,6 +92,15 @@ function estilo(){if(document.getElementById('tabela-padrao-css'))return;const s
 // ===== Ações da linha no menu da direita =====
 // Os botões que a tela já põe na coluna de ações ficam escondidos e aparecem num menu à direita, que só libera com uma linha escolhida
 // (clicar numa célula escolhe a linha). Clicar no item do menu aciona o botão original, então permissões e regras seguem iguais.
+function dadosDaLinha(tr,titulos){return [...tr.cells].map((c,i)=>[titulos[i]||'',c.classList.contains('table-actions')?'':c.textContent.replace(/\s+/g,' ').trim()]).filter(([t,v])=>t&&v);}
+function verLinha(tr,titulos){let d=document.getElementById('tp-ver');if(!d){d=criar('dialog',null,'tp-ver');d.id='tp-ver';document.body.append(d);}
+ const dl=criar('dl'),fechar=criar('button','Fechar','btn btn-primary tp-btn');fechar.type='button';fechar.onclick=()=>d.close();
+ for(const [t,v] of dadosDaLinha(tr,titulos)){dl.append(criar('dt',t),criar('dd',v));}
+ d.replaceChildren(criar('h3','Dados da linha'),dl,fechar);if(!d.open)d.showModal();fechar.focus();}
+function itensPadrao(tr,titulos,jaTem){const out=[];
+ if(!jaTem.some(i=>/^(ver|detalhes|ver detalhes)$/i.test(i.t)))out.push({t:'Ver',off:false,run:()=>verLinha(tr,titulos)});
+ out.push({t:'Copiar linha',off:false,run:async()=>{const txt=dadosDaLinha(tr,titulos).map(([t,v])=>t+': '+v).join('\n');try{await navigator.clipboard.writeText(txt);}catch{const a=criar('textarea');a.value=txt;document.body.append(a);a.select();try{document.execCommand('copy');}catch{}a.remove();}}});
+ return out;}
 function acoesDaLinha(tr){const out=[];
  for(const td of tr.querySelectorAll('td.table-actions'))for(const e of td.querySelectorAll('button,a[href],select')){
   if(e.classList.contains('la-mais-btn'))continue;
@@ -96,32 +111,32 @@ function acoesDaLinha(tr){const out=[];
 const laterais=new Set();let vigiaLaterais=null;
 function reavaliarLaterais(){let ativo=null;
  for(const l of laterais){if(!l.table.isConnected){l.aside.remove();laterais.delete(l);continue;}
-  if(!ativo&&l.tem()&&l.table.offsetParent!==null)ativo=l;}
+  if(l.tem()&&l.table.offsetParent!==null&&(l.linha()&&(!ativo||!ativo.linha())||!ativo))ativo=l;}
  for(const l of laterais){const on=l===ativo;l.aside.hidden=!on;l.table.classList.toggle('tp-com-acoes',on);}
  document.documentElement.classList.toggle('tp-barra-direita',!!ativo);
  if(ativo){const bt=document.querySelector('.bt');document.documentElement.style.setProperty('--tp-topo',(bt?Math.max(0,Math.round(bt.getBoundingClientRect().bottom)):0)+'px');}}
 // A barra de ações fica fixa na lateral direita, do alto ao fim da tela, e só uma por vez (a da tabela que está na tela).
-export function acoesLateral(table,sc,{resumo,aoLimpar}={}){
+export function acoesLateral(table,sc,{resumo,aoLimpar,titulos=()=>[],marcar}={}){
  const aside=criar('aside',null,'tp-acoes'),cab=criar('h4','AÇÕES'),resumoEl=criar('div',null,'tp-acoes-sel'),lista=criar('div');
  aside.hidden=true;aside.setAttribute('aria-label','Ações da linha escolhida');resumoEl.setAttribute('aria-live','polite');aside.append(cab,resumoEl,lista);
  aside.addEventListener('keydown',e=>{if(e.key==='Escape'&&linha){e.preventDefault();if(aoLimpar)aoLimpar();else{linha=null;atualizar();}}});
- let linha=null,temAcoes=false;const reg={table,aside,tem:()=>temAcoes};laterais.add(reg);document.body.append(aside);
+ let linha=null,temAcoes=false;const reg={table,aside,tem:()=>temAcoes,linha:()=>linha,limpar:()=>{if(linha){linha=null;table.querySelectorAll('td.tp-sel').forEach(x=>x.classList.remove('tp-sel'));atualizar(true);}}};laterais.add(reg);document.body.append(aside);
  if(!vigiaLaterais)vigiaLaterais=setInterval(reavaliarLaterais,500);
- const linhasTodas=()=>[...(table.tBodies[0]?.rows||[])].filter(r=>!(r.cells.length===1&&r.cells[0].colSpan>1)&&r.querySelector('td.table-actions'));
+ const linhasTodas=()=>{marcar?.();return [...(table.tBodies[0]?.rows||[])].filter(r=>!(r.cells.length===1&&r.cells[0].colSpan>1)&&!r.classList.contains('rv-detalhe'));};
  const vis=r=>r.style.display!=='none'&&!r.hidden;
- function atualizar(){
+ function atualizar(semReavaliar){
   if(linha&&(!linha.isConnected||!vis(linha)))linha=null;
   table.querySelectorAll('tr.tp-linha-sel').forEach(r=>{if(r!==linha)r.classList.remove('tp-linha-sel');});if(linha)linha.classList.add('tp-linha-sel');
   const modelo=linha||linhasTodas().find(vis);temAcoes=!!modelo;
-  if(!temAcoes){lista.replaceChildren();reavaliarLaterais();return;}
-  const ci=[...modelo.cells].indexOf(modelo.querySelector('td.table-actions'));const th=table.tHead?.rows[0]?.cells[ci];if(th)th.classList.add('tp-th-acao');
-  const itens=acoesDaLinha(modelo);
+  if(!temAcoes){lista.replaceChildren();if(!semReavaliar)reavaliarLaterais();return;}
+  const ca=modelo.querySelector('td.table-actions'),ci=ca?[...modelo.cells].indexOf(ca):-1;const th=ci>=0?table.tHead?.rows[0]?.cells[ci]:null;if(th)th.classList.add('tp-th-acao');
+  const proprias=acoesDaLinha(modelo),itens=[...itensPadrao(modelo,titulos(),proprias),...proprias];
   resumoEl.replaceChildren();
   if(linha){const b=criar('b',(resumo?resumo(linha):[...linha.cells].slice(0,2).map(c=>c.textContent.trim()).filter(Boolean).join(' · '))||'Linha escolhida');resumoEl.append(b);}else resumoEl.textContent='Clique numa célula para escolher a linha';
   lista.replaceChildren(...itens.map(i=>{if(i.rotulo)return criar('div',i.rotulo,'tp-acoes-grupo');const b=criar('button',i.t);b.type='button';b.disabled=!linha||i.off;if(i.tom)b.dataset.tom=i.tom;if(!linha)b.title='Escolha uma linha na tabela';
    b.onclick=()=>{const antes=linha;i.run();setTimeout(atualizar,0);if(antes)antes.classList.add('tp-linha-sel');};return b;}));
-  reavaliarLaterais();}
- return {escolher(tr){linha=tr||null;atualizar();},atualizar,linha:()=>linha};}
+  if(!semReavaliar)reavaliarLaterais();}
+ return {escolher(tr){linha=tr||null;if(linha)for(const o of laterais)if(o!==reg)o.limpar();atualizar();},atualizar:()=>atualizar(),linha:()=>linha};}
 
 export function tabelaPadrao({id,colunas,acoes,aoAbrir,vazio='Nada para mostrar.',arquivo}){
  estilo();
@@ -132,7 +147,7 @@ export function tabelaPadrao({id,colunas,acoes,aoAbrir,vazio='Nada para mostrar.
  btCols.setAttribute('aria-haspopup','true');btCols.setAttribute('aria-expanded','false');
  const painelCols=criar('div',null,'tp-colunas');painelCols.hidden=true;
  const scroll=criar('div',null,'table-scroll tp-scroll'),table=criar('table',null,'tp-tabela');table.dataset.semCartoes='';scroll.append(table);scroll.tabIndex=-1;
- celulaInfo.dataset.dica='Clique numa célula para ver o conteúdo inteiro'+(aoAbrir?' · duplo clique abre o item':'');ferr.append(contagem,btCols,btCsv);barra.append(celulaInfo,ferr);el.append(barra,painelCols,scroll);const lateral=acoes?acoesLateral(table,scroll,{aoLimpar:()=>mostrarCelula(null)}):null;
+ celulaInfo.dataset.dica='Clique numa célula para ver o conteúdo inteiro'+(aoAbrir?' · duplo clique abre o item':'');ferr.append(contagem,btCols,btCsv);barra.append(celulaInfo,ferr);el.append(barra,painelCols,scroll);const lateral=acoesLateral(table,scroll,{aoLimpar:()=>mostrarCelula(null),titulos:()=>[...visiveis().map(c=>c.t),'']});
  const salvarPref=()=>gravar(chave,{ocultas:[...ocultas],ordem});
  const visiveis=()=>colunas.filter(c=>!ocultas.has(c.k));
  const ordenadas=()=>{if(!ordem)return linhas;const c=colunas.find(x=>x.k===ordem.k);if(!c)return linhas;const f=c.ordem||c.valor,dir=ordem.dir==='desc'?-1:1;
@@ -193,11 +208,12 @@ const num=t=>{t=t.trim();if(!t||t==='—')return null;let m=t.match(/^(\d{2})\/(
  m=t.replace(/R\$\s?/,'').replace(/\s?(%|km|[A-Za-z]{1,3})$/,'').trim();if(/^[-+]?\d{1,3}(\.\d{3})*(,\d+)?$|^[-+]?\d+(,\d+)?$/.test(m))return Number(m.replace(/\./g,'').replace(',','.'));return undefined;};
 export function podeMelhorar(table){
  if(!(table instanceof HTMLTableElement)||table.dataset.tpAuto||table.classList.contains('tp-tabela')||table.dataset.semPadrao!==undefined)return false;
- const sc=table.closest('.table-scroll');if(!sc||table.closest('dialog')||!table.tHead?.rows[0])return false;
- if(table.tHead.rows[0].cells.length<4||table.tBodies[0]?.querySelector('td:not(.table-actions) input:not([type=checkbox]),td:not(.table-actions) select,td:not(.table-actions) textarea'))return false;
+ if(table.closest('dialog,td,th,.rv-detalhe,[data-sem-padrao]')||!table.tHead?.rows[0])return false;
+ if(table.tHead.rows[0].cells.length<3||table.tBodies[0]?.querySelector('td:not(.table-actions) input:not([type=checkbox]),td:not(.table-actions) select,td:not(.table-actions) textarea'))return false;
  return true;}
 export function melhorarTabela(table){
  if(!podeMelhorar(table))return;estilo();
+ if(!table.closest('.table-scroll')){const w=document.createElement('div');w.className='table-scroll';table.replaceWith(w);w.append(table);}
  const n=(window.__tpN=(window.__tpN||0)+1),sc=table.closest('.table-scroll'),cab=[...table.tHead.rows[0].cells],titulos=cab.map(th=>th.textContent.trim());
  const chave='bgsys:tabela:'+location.pathname+'|'+titulos.join('|'),pref=ler(chave)||{};let ocultas=new Set(pref.ocultas||[]),ordem=pref.ordem||null,sel=null,ordenando=false;
  table.dataset.tpAuto=String(n);table.dataset.semCartoes='';table.classList.remove('em-cartoes');table.classList.add('tp-auto');sc.classList.add('tp-scroll-auto');
@@ -206,7 +222,8 @@ export function melhorarTabela(table){
  const barra=criar('div',null,'tp-barra tp-barra-auto'),celulaInfo=criar('div',null,'tp-celula'),ferr=criar('div',null,'tp-ferramentas'),contagem=criar('span',null,'tp-contagem');
  const btCols=criar('button','Colunas','btn btn-quiet tp-btn'),btCsv=criar('button','Baixar planilha','btn btn-quiet tp-btn'),painel=criar('div',null,'tp-colunas');btCols.type=btCsv.type='button';painel.hidden=true;
  celulaInfo.dataset.dica='Clique numa célula para ver o conteúdo inteiro';ferr.append(contagem,btCols,btCsv);barra.append(celulaInfo,ferr,painel);sc.before(barra);
- const lateral=acoesLateral(table,sc,{aoLimpar:()=>mostrar(null)});
+ const marcarAcoes=()=>{const idx=cab.map((_,i)=>i).filter(i=>acaoCol(i));if(!idx.length)return;for(const r of (table.tBodies[0]?.rows||[]))for(const i of idx){const td=r.cells[i];if(td&&!td.classList.contains('table-actions')&&td.colSpan===1&&td.querySelector('button,a[href],select'))td.classList.add('table-actions');}};
+ const lateral=acoesLateral(table,sc,{aoLimpar:()=>mostrar(null),titulos:()=>titulos,marcar:marcarAcoes});
  const estiloOc=criar('style');document.head.append(estiloOc);
  const aplicarOcultas=()=>{estiloOc.textContent=[...ocultas].map(i=>`table[data-tp-auto="${n}"] tr>:nth-child(${Number(i)+1}){display:none}`).join('\n');};
  const salvar=()=>gravar(chave,{ocultas:[...ocultas],ordem});

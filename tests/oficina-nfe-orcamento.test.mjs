@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
-import {lerNFe,casarItens} from '../nfe-core.mjs';import {montarOrcamento,resumoSaidas,seguro} from '../orcamento-core.mjs';
+import {lerNFe,casarItens} from '../nfe-core.mjs';import {montarOrcamento,montarOrdemOrcamento,resumoSaidas,seguro} from '../orcamento-core.mjs';
 const xml=fs.readFileSync(new URL('./fixtures/nfe-ficticia.xml',import.meta.url),'utf8');
 
 test('lê a NF-e: chave, número, fornecedor e itens com código de barras',()=>{
@@ -63,4 +63,28 @@ test('relatório do estoque: só o que tem saldo, por categoria, com total a cus
  const r=montarRelatorioEstoque([{descricao:'Óleo 5W30',categoria:'fluidos',saldo:4,unidade:'L',custo_medio:30},{descricao:'Bucha',categoria:'pecas',saldo:2,unidade:'UN',custo_medio:0},{descricao:'Filtro',categoria:'pecas',saldo:0,unidade:'UN',custo_medio:20},{descricao:'Amortecedor',categoria:'pecas',saldo:1,unidade:'UN',custo_medio:250}],{pecas:'Peças',fluidos:'Fluidos'});
  assert.deepEqual(r.grupos.map(g=>g.categoria),['Fluidos','Peças']);assert.deepEqual(r.grupos[1].itens.map(i=>i.descricao),['Amortecedor','Bucha']);
  assert.equal(r.itens,3);assert.equal(r.total,370);assert.equal(r.semCusto,1);
+});
+
+test('ordem de orçamento: itens numerados, totais por grupo, sinistro e fotos',()=>{
+ const L=(descricao,total,grupo,extra={})=>({tipo:'servico',grupo,descricao,total,quantidade:1,valor_unitario:total,data:descricao,...extra});
+ const o={empresa:{razao_social:'TEMPO DA MECANICA LTDA'},locadora:{nome_fantasia:'ALQUILER RENT A CAR',razao_social:'ALQUILER RENT A CAR LTDA',cnpj:'54135275000161',endereco:'RUA EMILIO MOREIRA',numero:'1417',cidade:'MANAUS',uf:'AM',cep:'69020040'},
+  manutencao:{numero:32,placa:'QZA3C46',motivo:'Reparação de veículo locado após colisão',orcamento_status:'em_elaboracao'},
+  veiculo:{placa:'QZA3C46',marca:'VW',modelo:'GOL 1.0L MC4',ano:2022,cor:'PRETA',renavam:'01264942718',chassi:'9BWAG45U7NT037075'},
+  responsavel:{nome:'JOSE RAIMUNDO DE SOUZA CARVALHO',cpf:'27406890206',rg:'08267979 SSP/AM',cnh:'01375222371',cnh_validade:'2027-09-13',email:'jose@exemplo.com'},
+  linhas:[L('Guincho',350,'remocao'),L('Pintura',1500,'servico'),L('Para-choque dianteiro',320,'peca',{data:'1'}),L('Aditivo para arrefecimento',112,'peca',{quantidade:4,valor_unitario:28,data:'2'})],
+  totais:{pecas:432,servicos:1500,remocao:350,geral:2282,locatario:2282,empresa:0},
+  sinistro:{ocorrencia:'Colidiu com a traseira de outro carro.',ressalvas:'Não inclui o outro veículo.',contrato:{data_inicio:'2026-07-23'}},fotos:[{arquivo_path:'a/b.jpg',legenda:'VW Gol - Dianteira'}]};
+ const d=montarOrdemOrcamento(o,{emissao:new Date('2026-12-21T16:00:00Z')});
+ assert.equal(d.titulo,'ORDEM DE ORÇAMENTO');assert.equal(d.emissao,'Emissão: 21/12/2026');assert.equal(d.numero,'Nº 00032');
+ assert.deepEqual(d.itens.map(i=>i.descricao.replace(/\u00a0/g,' ')),['Para-choque dianteiro','Aditivo para arrefecimento (4 × R$ 28,00)','Pintura','Guincho'],'peças, serviços e remoção, nessa ordem');
+ assert.deepEqual(d.itens.map(i=>i.n),['01','02','03','04']);
+ assert.deepEqual(d.subtotais.map(x=>x[0]),['Peças e componentes','Serviços de reparação','Remoção (guincho)']);
+ assert.match(d.total,/2\.282,00/);assert.equal(d.totalRotulo,'TOTAL ESTIMADO DA ORDEM');
+ assert.equal(montarOrdemOrcamento({...o,manutencao:{...o.manutencao,orcamento_status:'aprovado'}}).totalRotulo,'TOTAL DA ORDEM');
+ assert.deepEqual(d.blocos[0].linhas.slice(0,2),['CPF: 274.068.902-06 | RG: 08267979 SSP/AM','CNH: 01375222371 | Validade: 13/09/2027']);
+ assert.deepEqual(d.blocos[1].linhas,['Placa: QZA3C46 | RENAVAM: 01264942718','Chassi: 9BWAG45U7NT037075 | Contrato: 23/07/2026']);
+ assert.ok(d.pagina2&&d.pagina2.fotos.length===1&&d.nota.includes('página {pag}'));
+ assert.equal(montarOrdemOrcamento({...o,sinistro:{},fotos:[]}).pagina2,null,'sem sinistro nem fotos não há página 2');
+ const v=montarOrcamento({...o,rateio:{corretiva:50,preventiva:100},totais:{...o.totais,bruto:2282},cliente:null,fora:false});
+ assert.deepEqual(v.linhas.map(l=>l.tipo),['Remoção','Serviço','Peça avulsa','Peça avulsa'],'a tela mostra peça avulsa e remoção');
 });

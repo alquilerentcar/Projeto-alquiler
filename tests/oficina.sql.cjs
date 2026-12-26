@@ -484,6 +484,61 @@ await db.query('select oficina_veiculo_cliente_arquivar($1,$2)',[tempo,vc.id]);a
 assert.equal((await one('select count(*)::int n from oficina_veiculos_clientes')).n,1,'arquivar não apaga');
 await one('select oficina_veiculo_cliente_salvar($1,null,$2) v',[tempo,{placa:'PXY1A23',proprietario_nome:'NOVO DONO'}]);
 
+// Ordem de orçamento: fotos opcionais, concluir só com orçamento aprovado, cancelar devolve as peças, peça avulsa e sinistro com fotos.
+await db.exec("alter table carros add column if not exists renavam text,add column if not exists chassi text;alter table clientes add column if not exists rg text,add column if not exists cnh text,add column if not exists cnh_validade date,add column if not exists email text,add column if not exists endereco text,add column if not exists numero text,add column if not exists bairro text,add column if not exists cidade text,add column if not exists uf text,add column if not exists cep text;alter table locacoes add column if not exists data_assinatura date;alter table oficina_manutencoes add column if not exists responsavel_locacao_id uuid;");
+for(const f of ['oficina_cliente_fora','oficina_desconto'])await db.exec(fs.readFileSync(root+'/sql/'+f+'.sql','utf8'));
+await db.exec(fs.readFileSync(root+'/sql/oficina_orcamento_sinistro.sql','utf8'));
+await db.exec(fs.readFileSync(root+'/sql/oficina_orcamento_sinistro.sql','utf8')); // rodar de novo não quebra
+await db.exec(`set test.uid='${id(8)}'`);
+const abrirFora=async(op,placa,cliente)=>{await one("select oficina_manutencao_abrir($1,$2,$3) p",[tempo,op,JSON.stringify({placa,cliente_externo:cliente,veiculo:'FIAT UNO 2015',tipo:'corretiva',motivo:'Teste da ordem de orçamento'})]);return (await one('select id,numero from oficina_manutencoes where placa=$1 order by numero desc limit 1',[placa]));};
+await db.query("select oficina_entrada($1,$2,$3::jsonb)",[tempo,id(9200),JSON.stringify([{produto_id:filtro.id,quantidade:6,custo_unitario:20}])]);
+const saldoFiltro=async()=>Number((await one('select saldo from oficina_produtos where id=$1',[filtro.id])).saldo);
+// 1) Fotos opcionais: envia o orçamento sem foto nenhuma; concluir só depois da aprovação.
+const mA=await abrirFora(id(9210),'KLM2N34','JOAO CLIENTE');
+await db.query("select oficina_saida($1,$2,$3,$4::jsonb,$5)",[tempo,id(9211),mA.id,JSON.stringify([{produto_id:filtro.id,quantidade:1}]),'Troca do filtro']);
+assert.equal((await one('select oficina_fotos_pendentes($1,$2) p',[tempo,mA.id])).p.length,1,'sem foto continua listada como opcional');
+await db.query('select oficina_orcamento_enviar($1,$2)',[tempo,mA.id]);
+assert.equal((await one('select orcamento_status s from oficina_manutencoes where id=$1',[mA.id])).s,'aguardando_aprovacao','enviou sem fotos');
+await assert.rejects(()=>db.query("select oficina_manutencao_status($1,$2,'concluida')",[tempo,mA.id]),/depois que o orçamento for aprovado/);
+await db.query('select oficina_orcamento_decidir($1,$2,true)',[tempo,mA.id]);
+assert.equal((await one("select oficina_manutencao_status($1,$2,'concluida') r",[tempo,mA.id])).r.status,'concluida','concluiu sem fotos, com orçamento aprovado');
+// 2) Cancelar com peça lançada devolve ao estoque e apaga as fotos.
+const mB=await abrirFora(id(9220),'QRS3T45','MARIA CLIENTE');
+const s0=await saldoFiltro();
+await db.query("select oficina_saida($1,$2,$3,$4::jsonb,$5)",[tempo,id(9221),mB.id,JSON.stringify([{produto_id:filtro.id,quantidade:2}]),'Troca']);
+assert.equal(await saldoFiltro(),s0-2);
+const movB=(await one('select oficina_fotos_pendentes($1,$2) p',[tempo,mB.id])).p[0].movimento_id;
+await db.query("select oficina_foto_registrar($1,$2,'nova',$3)",[tempo,movB,tempo+'/'+movB+'/nova.jpg']);
+await db.query("select oficina_foto_registrar($1,$2,'antiga',null,'Peça descartada (sem foto)')",[tempo,movB]);
+const canc=(await one("select oficina_manutencao_status($1,$2,'cancelada') r",[tempo,mB.id])).r;
+assert.equal(canc.status,'cancelada');assert.equal(canc.pecas_devolvidas,1);assert.deepEqual(canc.fotos_removidas,[tempo+'/'+movB+'/nova.jpg']);
+assert.equal(await saldoFiltro(),s0,'peças voltaram ao estoque');
+assert.equal((await one('select count(*)::int n from oficina_fotos where movimento_id=$1',[movB])).n,0,'fotos apagadas');
+await assert.rejects(()=>db.query("select oficina_manutencao_status($1,$2,'cancelada')",[tempo,mB.id]),/já foi encerrada/);
+// 3) Peça avulsa, remoção e serviço no mesmo orçamento; tirar a peça do estoque apaga as fotos dela.
+const mC=await abrirFora(id(9230),'UVW4X56','PEDRO CLIENTE');
+await assert.rejects(()=>db.query("select oficina_servico_lancar($1,$2,$3,$4)",[tempo,id(9231),mC.id,JSON.stringify({descricao:'X item',valor_unitario:10,item_tipo:'outro'})]),/Tipo de item inválido/);
+for(const [op,d] of [[9232,{descricao:'Para-choque dianteiro',valor_unitario:320,natureza:'avaria',item_tipo:'peca'}],[9233,{descricao:'Guincho',valor_unitario:350,natureza:'avaria',item_tipo:'remocao'}],[9234,{descricao:'Pintura',valor_unitario:1500,natureza:'avaria',categoria:'pintura'}]])await db.query("select oficina_servico_lancar($1,$2,$3,$4)",[tempo,id(op),mC.id,JSON.stringify(d)]);
+await db.query("select oficina_saida($1,$2,$3,$4::jsonb,$5)",[tempo,id(9235),mC.id,JSON.stringify([{produto_id:filtro.id,quantidade:1,natureza:'avaria'}]),'Troca']);
+const movC=(await one('select oficina_fotos_pendentes($1,$2) p',[tempo,mC.id])).p[0].movimento_id;
+await db.query("select oficina_foto_registrar($1,$2,'nova',$3)",[tempo,movC,tempo+'/'+movC+'/nova.jpg']);
+let oc=(await one('select oficina_orcamento($1,$2) p',[tempo,mC.id])).p;
+assert.equal(Number(oc.totais.remocao),350);assert.equal(Number(oc.totais.servicos),1500);assert.equal(Math.round(Number(oc.totais.pecas)*100),Math.round((320+Number(oc.linhas.find(l=>l.tipo==='peca').total))*100),'peça avulsa soma com a do estoque');
+assert.equal(Math.round(Number(oc.totais.geral)*100),Math.round((Number(oc.totais.pecas)+1850)*100));assert.deepEqual(oc.linhas.filter(l=>l.tipo==='servico').map(l=>l.grupo).sort(),['peca','remocao','servico']);
+const rm=(await one('select oficina_peca_remover($1,$2,$3) r',[tempo,movC,'Peça não usada'])).r;assert.deepEqual(rm.fotos_removidas,[tempo+'/'+movC+'/nova.jpg']);
+assert.equal((await one('select count(*)::int n from oficina_fotos where movimento_id=$1',[movC])).n,0);
+// 4) Sinistro: ocorrência, ressalvas e fotos do orçamento.
+await db.query('select oficina_sinistro_salvar($1,$2,$3,$4)',[tempo,mC.id,'Colidiu com a traseira de outro carro.','Não inclui o outro veículo.']);
+await assert.rejects(()=>db.query('select oficina_manut_foto_registrar($1,$2,$3,$4)',[tempo,mC.id,tempo+'/outra/x.jpg','Dianteira']),/inválido/);
+const fs1=(await one('select oficina_manut_foto_registrar($1,$2,$3,$4) f',[tempo,mC.id,tempo+'/sinistro/'+mC.id+'/a.jpg','Dianteira'])).f;
+oc=(await one('select oficina_orcamento($1,$2) p',[tempo,mC.id])).p;
+assert.equal(oc.sinistro.ocorrencia,'Colidiu com a traseira de outro carro.');assert.equal(oc.fotos.length,1);assert.equal(oc.fotos[0].legenda,'Dianteira');
+assert.equal((await one('select oficina_manut_foto_remover($1,$2) r',[tempo,fs1.id])).r.arquivo_path,tempo+'/sinistro/'+mC.id+'/a.jpg');
+assert.equal((await one('select oficina_orcamento($1,$2) p',[tempo,mC.id])).p.fotos.length,0);
+// Fora do orçamento aberto (enviado), o sinistro não muda.
+await db.query('select oficina_orcamento_enviar($1,$2)',[tempo,mC.id]);
+await assert.rejects(()=>db.query('select oficina_sinistro_salvar($1,$2,$3,$4)',[tempo,mC.id,'x','y']),/aguardando aprovação/);
+
 // Sem login, nada.
 await db.exec("set test.uid='';");await assert.rejects(()=>db.query('select oficina_painel($1)',[tempo]),/Sem acesso/);
 await db.close();console.log('PASS SQL: Oficina com peças por código de barras, entradas com custo médio, saídas por carro corretiva/preventiva sem estoque negativo, manutenções ligadas à Frota, responsável, rateio, serviços, nota fiscal, fotos da peça, aprovação do analista, cobrança parcelada, responsável com substituição, módulo separado, trava de saída da manutenção, financeiro, código de barras gerado, cadastro completo com lote, saídas sem carro, registro imutável, funcionário pelo CPF, fluxo do estoque (caixa, venda, devolução e resumo) compra com marca, preço e fornecedor, entrada automática na oficina quando o carro entra em manutenção e ordem de serviço com relatórios de entrada e saída.');

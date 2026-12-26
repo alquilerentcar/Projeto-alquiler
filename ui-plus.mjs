@@ -40,7 +40,7 @@ function botaoMenu(){const brand=document.querySelector('.sidebar .sidebar-brand
  sb.addEventListener('click',e=>{const s=e.target.closest('.professional-menu summary');if(s&&document.documentElement.classList.contains('menu-recolhido')){alternar(false);s.parentElement.open=true;e.preventDefault();}});}
 
 // Toda tabela das telas ganha o padrão (ordenar, ver a célula, colunas, planilha); as que não servem continuam em cartões no celular.
-let melhorar=null;import('./tabela-padrao.mjs?v=20261130').then(m=>{melhorar=m.melhorarTabela;document.querySelectorAll('table').forEach(t=>{melhorar(t);});}).catch(()=>{});
+let melhorar=null;import('./tabela-padrao.mjs?v=20261226-menu').then(m=>{melhorar=m.melhorarTabela;document.querySelectorAll('table').forEach(t=>{melhorar(t);});}).catch(()=>{});
 const tratarTabela=t=>{if(melhorar)melhorar(t);rotular(t);};
 function varrer(raiz){if(raiz.nodeType!==1)return;if(raiz.matches?.('select'))colorir(raiz);raiz.querySelectorAll?.('select').forEach(colorir);if(raiz.matches?.('table'))tratarTabela(raiz);raiz.querySelectorAll?.('table').forEach(tratarTabela);const t=raiz.closest?.('table');if(t)tratarTabela(t);}
 

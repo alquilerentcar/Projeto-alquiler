@@ -24,18 +24,16 @@ const stubSupabase=`export function createClient(){const t={
   await page.goto('https://qa.test/frota.html?standalone');
   await page.waitForSelector('#fleet-grid tbody tr td[data-tp-col]');await page.waitForFunction(()=>window.bgLinhaUi&&window.bgConfirmar);
   const linha=placa=>page.locator('#fleet-grid tbody tr',{hasText:placa});
-  // 1) ⋯ Mais: um botão à vista, o resto no menu.
-  const acoes=linha('AAA1A11').locator('td.table-actions');await acoes.locator('.la-mais-btn').waitFor();
-  const visiveis=await acoes.locator(':scope > button:visible, :scope > a:visible').count();assert.equal(visiveis,1,'só 1 botão à vista');
-  assert.equal(await acoes.locator('.la-menu').isHidden(),true);
-  // A tabela da Frota é mais larga que a tela: rola até o botão antes de clicar, como a pessoa faz.
-  // (Rolar a tabela fecha o menu de propósito; sem isso o clique rolava e fechava o menu na mesma hora.)
-  const mais=acoes.locator('.la-mais-btn');await mais.scrollIntoViewIfNeeded();await page.waitForTimeout(150);await mais.click();const menu=acoes.locator('.la-menu');await menu.waitFor({state:'visible',timeout:3000});
-  for(const t of ['Histórico completo','Alterar locatário','Encerrar ocupação','Substituir veículo'])await menu.getByText(t,{exact:true}).waitFor({state:'visible',timeout:3000});
-  await page.screenshot({path:path.join(prints,'tabela-mais.png')});
-  await page.keyboard.press('Escape');assert.equal(await menu.isHidden(),true);
-  // Linha com poucos botões não ganha menu.
-  assert.equal(await linha('BBB2B22').locator('.la-mais').count()<=1,true);
+  // 1) Ações da linha: saem da linha e vão para o menu da direita, que só libera com a linha escolhida.
+  const menuAcoes=page.locator('#fleet-grid .tp-acoes');await menuAcoes.waitFor({state:'visible'});
+  assert.equal(await linha('AAA1A11').locator('td.table-actions').isHidden(),true,'coluna de ações escondida na linha');
+  const itens=['Histórico completo','Alterar locatário','Encerrar ocupação','Substituir veículo'];
+  for(const t of itens)assert.equal(await menuAcoes.getByRole('button',{name:t,exact:true}).isDisabled(),true,t+' bloqueado sem linha escolhida');
+  await linha('AAA1A11').locator('td[data-tp-col]').first().click();
+  for(const t of itens)assert.equal(await menuAcoes.getByRole('button',{name:t,exact:true}).isEnabled(),true,t+' liberado com a linha escolhida');
+  await page.screenshot({path:path.join(prints,'tabela-menu-direita.png')});
+  await page.keyboard.press('Escape');
+  for(const t of itens)assert.equal(await menuAcoes.getByRole('button',{name:t,exact:true}).isDisabled(),true,'Esc bloqueia de novo');
   // 2) Etiquetas coloridas na coluna Situação.
   const etq=async placa=>linha(placa).locator('.etq').first().getAttribute('class');
   assert.match(await etq('AAA1A11'),/etq-azul/);assert.match(await etq('BBB2B22'),/etq-verde/);assert.match(await etq('CCC3C33'),/etq-laranja/);assert.match(await etq('DDD4D44'),/etq-cinza/);

@@ -29,9 +29,10 @@ const stubSupabase=`export function createClient(){const t={
   assert.equal(await page.locator('#fleet-grid td[data-tp-col] small, #fleet-grid td[data-tp-col] strong').count(),0);
   // Ações e situação ficam na última coluna.
   const acoesA=page.locator('#fleet-grid tbody tr',{hasText:'AAA1A11'}).locator('td.table-actions');
-  assert.ok(await acoesA.getByRole('button',{name:'Histórico / KM'}).isVisible());
+  const menuF=page.locator('#fleet-grid .tp-acoes');await page.locator('#fleet-grid tbody tr',{hasText:'AAA1A11'}).locator('td[data-tp-col]').first().click();
+  assert.equal(await menuF.getByRole('button',{name:'Histórico / KM'}).isEnabled(),true,'ações no menu da direita, liberadas com a linha escolhida');
   assert.equal(await acoesA.locator('select').isDisabled(),true,'carro ocupado não troca situação');
-  assert.ok(await page.locator('#fleet-grid tbody tr',{hasText:'BBB2B22'}).getByRole('button',{name:'Registrar ocupação'}).isVisible());
+  await page.locator('#fleet-grid tbody tr',{hasText:'BBB2B22'}).locator('td[data-tp-col]').first().click();assert.equal(await menuF.getByRole('button',{name:'Registrar ocupação'}).isEnabled(),true);
   // Clicar na célula mostra o conteúdo na barra (igual Locatários).
   await page.locator('#fleet-grid td[data-tp-col="locatario"]',{hasText:'ANA MARIA'}).click();
   assert.match(await page.locator('#fleet-grid .tp-celula').innerText(),/Locatário atual\s*ANA MARIA/);

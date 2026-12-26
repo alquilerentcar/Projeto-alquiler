@@ -3,7 +3,7 @@ import {formatCpf,formatCnpj,normalizeCnpj,upperName,validCpf,validCnpj,normaliz
 import {bindClientFields} from './cadastro-fields.mjs?v=20261202-cpf';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
-import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-menu';
+import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-barra';
 import {montarConvites} from './cadastro-convites.mjs?v=20261202-fixo';
 import {montarNacionalidade} from './nacionalidade.mjs?v=20261205';
 import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204c';

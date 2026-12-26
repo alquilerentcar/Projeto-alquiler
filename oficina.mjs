@@ -3,7 +3,7 @@ import {carregarBaseOficina} from './oficina-carregamento.mjs?v=20261203';
 import {lerQuantidade,lerValor,normalizarCodigo,adicionarItem,situacaoEstoque,conferirItens,itensEntrada,itensSaida,fmtQtd,STATUS,rotuloManutencao,SITUACOES_SAIDA,buscarPecasPorNome,NATUREZAS_SAIDA} from './oficina-core.mjs?v=20261212';
 import {lerNFe,casarItens} from './nfe-core.mjs?v=20261123b';
 import {celebrar} from './celebrar.mjs?v=20261128';
-import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-menu';
+import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-barra';
 import {montarMedidor,NIVEIS,nivelDoTexto} from './combustivel-medidor.mjs?v=20261128b';
 import {ITENS_VISTORIA,COMBUSTIVEL,paginaOrdemServico} from './ordem-servico.mjs?v=20261215b';
 import {montarOrcamento,resumoSaidas,CATEGORIAS,NATUREZA} from './orcamento-core.mjs?v=20261215';
@@ -158,7 +158,20 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
      try{await rpc('oficina_manutencao_status',{p_empresa:company.id,p_id:m.id,p_status:v,p_observacao:null});await recarregar('Manutenção #'+m.numero+': '+STATUS[v]+'.');}catch(e){alert(e.message);st.value='';}};acoes.append(st);}
    r.append(acoes);tb.append(r);linhas.push({r,m,txt:norm(['#'+m.numero,m.numero,m.placa,m.veiculo,m.responsavel_nome,m.cliente_externo,m.motivo,NATUREZA[m.tipo],STATUS[m.status]].join(' '))});}
   tb.append(vazio);filtrar();
-  body.append(frota,lista);
+  // Painéis do topo: quantas estão abertas, quantos dias ficam na oficina e quais carros mais entram em manutenção.
+  const resumo=el('section',null,'mp-grid');resumo.setAttribute('aria-label','Resumo das manutenções');
+  if(!document.getElementById('mp-css')){const st=document.createElement('style');st.id='mp-css';st.textContent='.mp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.7fr);gap:0;margin:0 0 12px;border:1px solid #c9d1de;background:#fff}.mp-card{padding:12px 14px;border-right:1px solid #d9dfe9;min-width:0}.mp-card:last-child{border-right:0}.mp-card small{display:block;font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:#46536a}.mp-card strong{display:block;font-size:28px;line-height:1.15;margin:4px 0 2px;color:#17243b}.mp-card span{font-size:12.5px;color:#5b6577}.mp-rank{display:grid;grid-template-columns:78px minmax(0,1fr) 26px;gap:3px 8px;align-items:center;margin-top:6px;font-size:12.5px}.mp-rank i{display:block;height:9px;background:#1d3fa8}.mp-rank b{text-align:right;font-weight:700}@media(max-width:900px){.mp-grid{grid-template-columns:1fr 1fr}.mp-card{border-bottom:1px solid #d9dfe9}}';document.head.append(st);}
+  {const ab=painel.manutencoes.filter(m=>['aberta','aguardando_pecas'].includes(m.status)),diasDe=m=>Math.max(0,Math.floor((Date.now()-new Date(m.entrada_em).getTime())/86400e3)),dds=ab.map(diasDe);
+   const card=(rot,valor,sub)=>{const c=el('div',null,'mp-card');c.append(el('small',rot),el('strong',String(valor)),el('span',sub));return c;};
+   const aguard=ab.filter(m=>m.status==='aguardando_pecas').length,media=dds.length?Math.round(dds.reduce((a,b)=>a+b,0)/dds.length):0,maisAntiga=ab.length?ab.reduce((a,b)=>diasDe(b)>diasDe(a)?b:a):null;
+   resumo.append(card('Em aberto',ab.length,aguard?aguard+' aguardando peças':'nenhuma aguardando peças'),
+    card('Dias na oficina (média)',media,maisAntiga?'maior: '+diasDe(maisAntiga)+' dias · '+maisAntiga.placa:'nenhuma em aberto'),
+    card('Registradas',painel.manutencoes.length,painel.manutencoes.filter(m=>m.status==='concluida').length+' concluídas'));
+   const cont=new Map();for(const m of painel.manutencoes)cont.set(m.placa,(cont.get(m.placa)||0)+1);const top=[...cont].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]))).slice(0,5),maxN=top[0]?.[1]||1;
+   const rk=el('div',null,'mp-card'),g=el('div',null,'mp-rank');rk.append(el('small','Carros com mais manutenções'));
+   for(const [placa,n] of top){const barra=el('i');barra.style.width=Math.max(6,Math.round(n/maxN*100))+'%';g.append(el('span',placa),barra,el('b',String(n)));}
+   if(!top.length)g.replaceChildren(el('span','Nenhuma manutenção registrada.'));rk.append(g);resumo.append(rk);}
+  body.append(frota,resumo,lista);
  }
  const dialog=el('dialog',null,'client-dialog');dialog.id='oficina-dialog';document.body.append(dialog);
  // Muda corretiva / preventiva / batida da manutenção aberta. Peças e serviços já lançados acompanham.

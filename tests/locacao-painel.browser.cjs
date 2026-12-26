@@ -95,7 +95,7 @@ const pageRoutes=page=>page.route('https://qa.test/**',route=>{
     const row=page.locator('#rental-table tbody tr',{hasText:'CLIENTE SEM EMAIL'});
     assert.equal(await row.locator('.table-actions button',{hasText:'Gerenciar etapas'}).count(),0);
     assert.equal(await page.locator('#rental-table tbody tr',{hasText:'CLIENTE COM EMAIL'}).first().locator('.table-actions button',{hasText:'Encerrar'}).count(),1,'locação ativa com Encerrar na lista');assert.equal(await row.locator('.table-actions button',{hasText:'Encerrar'}).count(),0,'reservada sem Encerrar');
-    await row.locator('td[data-tp-col]').first().click();await page.locator('#rental-table .tp-acoes button',{hasText:'Abrir locação'}).click();
+    await row.locator('td[data-tp-col]').first().click();await page.locator('.tp-acoes:visible button',{hasText:'Abrir locação'}).click();
     await page.waitForURL('**/locacao-painel.html?locacao=nova');
 
     const form=async(viewport={width:1280,height:900})=>{const p=await open('nova',true,viewport);await p.goto('https://qa.test/locacoes');await p.locator('#rental-table tbody tr').first().waitFor();await p.locator('#new-rental').click();await p.locator('#rental-dialog[open]').waitFor();return p;};

@@ -28,17 +28,17 @@ const m=await import('/ui-plus.mjs');m.iniciar();window.pronto=true;
    return route.fulfill({status:404,body:''});});
   await page.route('**/api/**',r=>r.fulfill({json:{}}));
   await page.goto('https://qa.test/');await page.waitForFunction(()=>window.pronto&&document.querySelector('#t1[data-tp-auto]'));
-  const aside=page.locator('.tp-layout:has(#t1) .tp-acoes');
-  assert.equal(await aside.count(),1,'um menu de ações');assert.ok(await aside.isVisible(),'menu visível quando a tabela tem ações');
-  assert.equal(await page.locator('#t2').evaluate(t=>!t.closest('.tp-layout')),true,'tabela sem ações não ganha menu');
-  const box=await aside.boundingBox(),tab=await page.locator('#t1').boundingBox();assert.ok(box.x>=tab.x+tab.width-2,'menu fica à direita da tabela');
+  const aside=page.locator('.tp-acoes:visible');
+  assert.equal(await aside.count(),1,'só um menu de ações aparece');assert.ok(await aside.isVisible(),'menu visível quando a tabela tem ações');
+  assert.equal(await page.locator('.tp-acoes').count(),2,'cada tabela melhorada tem a sua barra');
+  const box=await aside.boundingBox(),tab=await page.locator('#t1').boundingBox();assert.ok(box.x>=tab.x+tab.width-2,'menu fica à direita da tabela');assert.ok(Math.abs(box.x+box.width-1280)<=1&&Math.abs(box.height-800)<=1,'menu do alto ao fim da tela, colado na direita');
   assert.equal(await page.locator('#t1 td.table-actions').first().isVisible(),false,'coluna de ações sai da linha');
   const botoes=aside.locator('button');assert.deepEqual(await botoes.allInnerTexts(),['Orçamento','Lançar peça','Concluir','Cancelar']);
   for(let i=0;i<4;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'sem linha escolhida, tudo bloqueado');
   // Escolhe uma célula: libera.
   await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();
   for(let i=0;i<4;i++)assert.equal(await botoes.nth(i).isDisabled(),false,'com linha escolhida, libera');
-  assert.match(await page.locator('.tp-layout:has(#t1) .tp-acoes-sel').innerText(),/#32 · QZA3C46/);
+  assert.match(await page.locator('.tp-acoes:visible .tp-acoes-sel').innerText(),/#32 · QZA3C46/);
   assert.equal(await page.locator('#t1 tr.tp-linha-sel').count(),1);
   // Cada botão aciona o original daquela linha.
   await botoes.nth(0).click();await botoes.nth(1).click();await botoes.nth(2).click();
@@ -46,11 +46,10 @@ const m=await import('/ui-plus.mjs');m.iniciar();window.pronto=true;
   // Outra linha.
   await page.locator('#t1 tbody tr:nth-child(2) td:nth-child(1)').click();await aside.locator('button',{hasText:'Orçamento'}).click();
   assert.equal((await page.evaluate(()=>window.log)).pop(),'orcamento #31');
-  // Tabela comprida: a tabela rola por dentro e o menu fica parado.
+  // Tabela comprida: a página e a tabela rolam, e o menu fica parado do alto ao fim da tela.
   await page.evaluate(()=>window.muitas());await page.waitForTimeout(300);await page.locator('#t1 tbody tr:nth-child(3) td:nth-child(2)').click();
-  const topo0=(await aside.boundingBox()).y,rolo=await page.evaluate(()=>{const sc=document.querySelector('#t1').closest('.table-scroll');sc.scrollTop=600;return sc.scrollTop;});await page.waitForTimeout(100);
-  assert.ok(rolo>0,'a tabela rolou');assert.equal((await aside.boundingBox()).y,topo0,'o menu não se mexe');
-  const alt=await aside.boundingBox(),altT=await page.locator('#t1').locator('xpath=ancestor::div[contains(@class,"table-scroll")]').boundingBox();assert.ok(Math.abs(alt.height-altT.height)<=2,'menu com a mesma altura da tabela (do início ao fim)');
+  const antes=await aside.boundingBox();await page.evaluate(()=>{window.scrollTo(0,99999);document.querySelector('#t1').closest('.table-scroll').scrollTop=600;});await page.waitForTimeout(150);
+  const depois=await aside.boundingBox();assert.equal(depois.y,antes.y,'o menu não se mexe');assert.ok(Math.abs(depois.height-800)<=1);
   await page.evaluate(()=>window.desenhar([['#32','QZA3C46 · Gol','Aberta','7,00'],['#31','QZZ7H18 · Gol','Concluída','1,00']]));await page.waitForTimeout(300);await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();
   // Esc tira a escolha.
   await page.keyboard.press('Escape');for(let i=0;i<4;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'Esc bloqueia de novo');

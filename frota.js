@@ -5,7 +5,7 @@ import {closeOccupation} from './encerrar-ocupacao.mjs?v=20261103';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {requireAuth,bindLogout} from './auth-guard.js';
 import {openVehicleHistory} from './frota-km.js?v=20261206-linha';
-import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-menu';
+import {tabelaPadrao} from './tabela-padrao.mjs?v=20261226-barra';
 import {openKmConference} from './frota-km-conferencia.mjs?v=20261204';
 import {openTrackerKm} from './frota-rastreador.mjs?v=20261206';import {openTrocas,baseNaHora,kmDoRastreador,trajetoPadrao} from './frota-trocas.mjs?v=20261209-km';import {juntarPorPlaca} from './frota-rastreador.mjs?v=20261206';
 import {money,localDate,fleetStatus,totals} from './frota-core.mjs';

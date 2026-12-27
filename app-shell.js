@@ -90,3 +90,33 @@ window.addEventListener("pageshow", (event) => {
     location.reload();
   }
 });
+
+// Tempo de abertura das telas: aparece no canto e guarda a média de cada tela neste aparelho.
+{
+  const tempo = document.createElement("small");
+  tempo.id = "shell-tempo";
+  tempo.setAttribute("aria-live", "off");
+  document.body.append(tempo);
+  const chave = "bgsys:tempos-telas";
+  let dados = {};
+  try { dados = JSON.parse(localStorage.getItem(chave) || "{}"); } catch {}
+  window.addEventListener("bg-navigation-metric", (e) => {
+    const m = e.detail;
+    if (!m || m.outcome !== "loaded") return;
+    const seg = (m.durationMs / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+    if (m.source === "reused") {
+      tempo.textContent = "Tela guardada: abriu na hora";
+    } else {
+      const d = (dados[m.route] = dados[m.route] || { n: 0, soma: 0 });
+      d.n = Math.min(d.n + 1, 50);
+      d.soma = d.n === 50 ? (d.soma / 49) * 50 + m.durationMs : d.soma + m.durationMs;
+      try { localStorage.setItem(chave, JSON.stringify(dados)); } catch {}
+      const media = (d.soma / d.n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+      tempo.textContent = `Abriu em ${seg} s · média desta tela ${media} s`;
+    }
+    tempo.title = Object.entries(dados)
+      .map(([r, v]) => `${r}: média ${(v.soma / v.n / 1000).toFixed(1)} s em ${v.n} abertura(s)`)
+      .join("\n");
+  });
+  window.bgTempos = () => Object.entries(dados).map(([rota, v]) => ({ rota, aberturas: v.n, mediaSegundos: +(v.soma / v.n / 1000).toFixed(2) }));
+}

@@ -71,3 +71,8 @@
 }
 @media (prefers-reduced-motion:reduce){.interface-v2 *{transition:none!important}.busca-contagem{animation:none}}
 @media print{.menu-recolher,.busca-contagem{display:none!important}}
+
+/* Acessibilidade: foco visível no teclado, menos movimento se o aparelho pedir, alvos de toque maiores no celular. */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid #1d6fd8;outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (pointer:coarse){.sidebar a,.bt button,.bt a,.panel-top .btn,.filters select,.filters input{min-height:44px}}

@@ -27,6 +27,7 @@ files['/assistente-texto.mjs']=['assistente-texto.mjs','text/javascript; charset
 files['/assistente-actions.mjs']=['assistente-actions.mjs','text/javascript; charset=utf-8'];
 files['/assistente-intake.mjs']=['assistente-intake.mjs','text/javascript; charset=utf-8'];
 for(const name of ['cadastro-core.mjs','cadastro-fields.mjs','form-values.mjs','site-ui.js','favicon.svg']) files['/'+name]=[name,name.endsWith('.svg')?'image/svg+xml':'text/javascript; charset=utf-8'];
+for(const name of ['dashboard-graficos.mjs','dashboard-graficos-core.mjs','dashboard-graficos.css']) files['/'+name]=[name,name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'];
 files['/frota.html']=['frota.html','text/html; charset=utf-8'];
 files['/frota-km.js']=['frota-km.js','text/javascript; charset=utf-8'];
 files['/frota-km-core.mjs']=['frota-km-core.mjs','text/javascript; charset=utf-8'];

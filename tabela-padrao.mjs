@@ -112,7 +112,7 @@ const laterais=new Set();let vigiaLaterais=null;
 function reavaliarLaterais(){let ativo=null;
  for(const l of laterais){if(!l.table.isConnected){l.aside.remove();laterais.delete(l);continue;}
   if(l.tem()&&l.table.offsetParent!==null&&(l.linha()&&(!ativo||!ativo.linha())||!ativo))ativo=l;}
- for(const l of laterais){const on=l===ativo;l.aside.hidden=!on;l.table.classList.toggle('tp-com-acoes',on);}
+ for(const l of laterais){const on=l===ativo;l.aside.hidden=!on;l.table.classList.toggle('tp-com-acoes',on||l.tem());}
  document.documentElement.classList.toggle('tp-barra-direita',!!ativo);
  if(ativo){const bt=document.querySelector('.bt');document.documentElement.style.setProperty('--tp-topo',(bt?Math.max(0,Math.round(bt.getBoundingClientRect().bottom)):0)+'px');}}
 // A barra de ações fica fixa na lateral direita, do alto ao fim da tela, e só uma por vez (a da tabela que está na tela).

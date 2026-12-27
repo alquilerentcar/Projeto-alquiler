@@ -18,7 +18,7 @@
     "check:migracoes": "node scripts/verificar-migracoes.cjs",
     "verificar": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:payments && npm run test:contas-receber && npm run test:http && node tests/whatsapp-servidor.test.cjs",
     "verificar:ci": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:payments && node --test tests/contas-receber.test.mjs && node tests/contas-receber.browser.cjs && npm run test:http && node tests/whatsapp-servidor.test.cjs",
-    "test:dashboard": "node --test tests/dashboard-graficos.test.cjs && node tests/dashboard-graficos.browser.cjs"
+    "test:dashboard": "node --test tests/dashboard-graficos.test.cjs tests/km-rodado.test.cjs && node tests/dashboard-graficos.browser.cjs && node tests/dashboard-km.browser.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.12",

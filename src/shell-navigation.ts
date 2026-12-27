@@ -5,8 +5,8 @@ import {
 } from "./navigation.js";
 type SavedScreen = { frame: HTMLIFrameElement; scope: string; time: number };
 // Telas guardadas voltam sem recarregar. Qualquer gravação descarta todas (bg-cache-invalidated).
-const KEEP_MS = 180000,
-  KEEP_MAX = 5,
+const KEEP_MS = 300000,
+  KEEP_MAX = 8,
   // Telas de emissão e assinatura sempre abrem do zero.
   NEVER_KEEP = [
     "/locacao/contrato",
@@ -37,6 +37,7 @@ export function startNavigation(options: NavigationOptions): void {
   window.bgNavigationMetrics = [];
   const record = (m: NavigationMeasurement) => {
     window.bgNavigationMetrics!.push(m);
+    window.dispatchEvent(new CustomEvent("bg-navigation-metric", { detail: m }));
     if (window.bgNavigationMetrics!.length > 80)
       window.bgNavigationMetrics!.shift();
   };

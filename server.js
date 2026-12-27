@@ -27,6 +27,7 @@ files['/assistente-texto.mjs']=['assistente-texto.mjs','text/javascript; charset
 files['/assistente-actions.mjs']=['assistente-actions.mjs','text/javascript; charset=utf-8'];
 files['/assistente-intake.mjs']=['assistente-intake.mjs','text/javascript; charset=utf-8'];
 for(const name of ['cadastro-core.mjs','cadastro-fields.mjs','form-values.mjs','site-ui.js','favicon.svg']) files['/'+name]=[name,name.endsWith('.svg')?'image/svg+xml':'text/javascript; charset=utf-8'];
+for(const name of ['supabase-js-2.121.0.js','pdf-lib-1.17.1.js']) files['/vendor/'+name]=['vendor/'+name,'text/javascript; charset=utf-8'];
 files['/frota.html']=['frota.html','text/html; charset=utf-8'];
 files['/frota-km.js']=['frota-km.js','text/javascript; charset=utf-8'];
 files['/frota-km-core.mjs']=['frota-km-core.mjs','text/javascript; charset=utf-8'];
@@ -475,8 +476,8 @@ async function handler(request,response) {
   }
   if(request.method!=='GET'&&request.method!=='HEAD') return json(response,405,{error:'Método não permitido.'});
   const file=files[route]; if(!file) return json(response,404,{error:'Página não encontrada.'});
-  const publicAsset=/\.(?:m?js|css|svg|png|ico|webmanifest|woff2?)$/i.test(file[0]);
-  const headers={'Content-Type':file[1],'Cache-Control':publicAsset?'public, max-age=0, must-revalidate':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+  const publicAsset=/\.(?:m?js|css|svg|png|ico|webmanifest|woff2?)$/i.test(file[0]),vendor=file[0].startsWith('vendor/');
+  const headers={'Content-Type':file[1],'Cache-Control':vendor?'public, max-age=31536000, immutable':publicAsset?'public, max-age=0, must-revalidate':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
   if(publicAsset){try{const stat=await fs.promises.stat(path.join(__dirname,file[0]));const tag='W/"'+stat.size+'-'+stat.mtimeMs+'"';headers.ETag=tag;if(request.headers['if-none-match']===tag){response.writeHead(304,headers);return response.end();}}catch{return json(response,404,{error:'Arquivo não encontrado.'});}}
   response.writeHead(200,headers);
   if(request.method==='HEAD') return response.end();

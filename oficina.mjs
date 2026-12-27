@@ -840,14 +840,14 @@ export async function mountOficina({db,company,host,admin,secao='manutencoes',pa
   // Cobrança: parte do locatário parcelada na diária, depois da aprovação.
   if(st==='aprovado'&&o.responsavel&&!mm.cobranca_debito_id&&Number(o.totais.locatario)>0){
    const c=el('div',null,'ofi-linha'),par=campo(c,'Parcelas diárias',input('number')),pri=campo(c,'Primeira parcela',input('date')),prev=el('span',null,'section-note'),cob=btn('Lançar na locação do locatário','btn btn-primary');
-   par.min='1';par.max='120';par.value=String(Math.min(120,Math.max(1,Math.ceil(Number(o.totais.locatario)/50))));pri.value=new Date(Date.now()-4*3600000).toISOString().slice(0,10);
+   par.min='1';par.max='730';par.value=String(Math.min(730,Math.max(1,Math.ceil(Number(o.totais.locatario)/50))));pri.value=new Date(Date.now()-4*3600000).toISOString().slice(0,10);
    // Fila: a primeira parcela entra depois da última parcela em aberto do locatário (fora o caução).
    const fila=el('p',null,'section-note');let filaIni=null;
    rpc('oficina_fila_inicio',{p_empresa:company.id,p_manutencao:m.id}).then(f=>{filaIni=f.inicio;pri.value=f.inicio;fila.textContent=f.ultimo_vencimento?`Entra na fila: ${o.responsavel.nome} já tem parcelas até ${f.ultimo_vencimento.split('-').reverse().join('/')} (${f.ultima_descricao}). A primeira parcela fica para ${f.inicio.split('-').reverse().join('/')}.`:'Sem outras parcelas em aberto: começa junto com a diária.';}).catch(()=>{});
    // Valor da parcela: vazio = divide o valor certinho; maior = a diferença entra como juros (nunca menor).
    const vp=campo(c,'Valor da parcela (R$)',input('text'));vp.inputMode='decimal';vp.setAttribute('aria-label','Valor da parcela');c.insertBefore(c.lastChild,pri.parentElement);
    const totalLoc=Number(o.totais.locatario),centavos=v=>Math.round(v*100);
-   const plano=()=>{const n=Math.max(1,Math.min(120,Math.trunc(Number(par.value))||1)),minimo=Math.ceil(centavos(totalLoc)/n)/100;vp.placeholder=minimo.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+   const plano=()=>{const n=Math.max(1,Math.min(730,Math.trunc(Number(par.value))||1)),minimo=Math.ceil(centavos(totalLoc)/n)/100;vp.placeholder=minimo.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
     if(!vp.value.trim())return {n,valor:null,total:totalLoc,juros:0};const v=lerValor(vp.value);
     if(!Number.isFinite(v)||v<=0)return {n,erro:'Valor da parcela inválido.'};
     if(v!==Math.round(v*100)/100)return {n,erro:'Use no máximo 2 casas nos centavos.'};

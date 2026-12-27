@@ -57,6 +57,7 @@ const m=await import('/ui-plus.mjs');m.iniciar();window.pronto=true;
   // Tabela sem botões também ganha a barra, com Ver e Copiar linha; a barra acompanha a tabela escolhida.
   await page.locator('#t2 tbody td').first().click();assert.deepEqual(await aside.locator('button').allInnerTexts(),['Ver','Copiar linha']);
   assert.equal(await page.locator('#t1 tr.tp-linha-sel').count(),0,'a escolha da outra tabela é limpa');
+  assert.equal(await page.locator('#t1 tbody td.table-actions button:visible').count(),0,'a tabela que não está com a barra também não mostra botões na linha');
   await page.locator('#t1 tbody tr:nth-child(1) td:nth-child(2)').click();assert.equal((await aside.locator('button').allInnerTexts()).length,6);
   // Esc tira a escolha.
   await page.keyboard.press('Escape');for(let i=0;i<6;i++)assert.equal(await botoes.nth(i).isDisabled(),true,'Esc bloqueia de novo');

@@ -35,6 +35,8 @@ function desenharReserva(){
  if(dados.whatsapp)box.append(botaoWhats('Avisar a locadora no WhatsApp',`Olá! Reservei o ${nome} pelo link. ${tituloOpcao(dados.opcao)}. Vou até aí antes de ${quando(dados.reservado_ate)}. Nome: ${dados.nome}`));
  if(dados.pode_trocar){const t=el('button','Trocar de carro ou de caução','btn btn-quiet cl-trocar');t.type='button';
   t.onclick=async()=>{if(!t.dataset.certo){t.dataset.certo='1';t.textContent='Toque de novo para soltar este carro';return;}t.disabled=true;const {data,error}=await db.rpc('contrato_publico_trocar',{p_token:token});if(error)return abrir();receber(data);};box.append(t);}
+ const d=el('button','Não quero mais: cancelar reserva','btn btn-quiet cl-trocar cl-desistir');d.type='button';
+ d.onclick=async()=>{if(!d.dataset.certo){d.dataset.certo='1';d.textContent='Toque de novo para cancelar a reserva';return;}d.disabled=true;const {data,error}=await db.rpc('contrato_publico_desistir',{p_token:token});if(error)return abrir();clearTimeout(relogio);receber({...dados,...data});};box.append(d);
  $('#cl-sub').textContent='';mostrar('#cl-reserva');
  clearTimeout(relogio);const falta=new Date(dados.reservado_ate)-Date.now();if(falta>0)relogio=setTimeout(abrir,Math.min(falta+1500,2147483000));}
 
@@ -43,6 +45,7 @@ function receber(d){
  const s=d?.situacao;
  if(s==='reservado')return desenharReserva();
  if(s==='concluido')return aviso('Locação já aberta','Sua locação já está com a equipe. Qualquer dúvida, fale com a locadora.','Olá! Tenho uma dúvida sobre a minha locação.');
+ if(s==='desistiu')return aviso('Reserva cancelada','O carro foi liberado e a locadora já foi avisada. Se mudar de ideia, peça um link novo.','Olá! Cancelei minha reserva pelo link.');
  if(s==='vencido')return aviso('Link vencido','Este link passou do prazo de 7 dias. Peça um novo à locadora.','Olá! Meu link de contrato venceu. Pode me enviar outro?');
  if(s==='limite')return aviso('Fale com a locadora','Você já fez 3 reservas por este link. A equipe ajuda você a escolher o carro.','Olá! Quero reservar um carro e o link chegou ao limite de reservas.');
  if(s!=='aberto')return aviso('Link inválido','Este link não vale mais. Peça um novo à locadora.');

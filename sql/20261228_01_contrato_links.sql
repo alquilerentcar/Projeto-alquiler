@@ -228,5 +228,24 @@ end $$;
 revoke all on function public.contrato_publico_trocar(text) from public;
 grant execute on function public.contrato_publico_trocar(text) to anon,authenticated;
 
+-- O cliente desistiu: o carro volta na hora, o link termina e a equipe recebe o aviso.
+create or replace function public.contrato_publico_desistir(p_token text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare k public.contrato_links;
+begin
+ if coalesce(p_token,'') !~ '^[0-9a-f]{64}$' then raise exception 'Link inválido.'; end if;
+ select * into k from public.contrato_links where token_hash=public.cadastro_hash(p_token) for update;
+ if k.id is null or k.status not in ('aberto','reservado') then raise exception 'Esta reserva não pode mais ser cancelada por aqui. Fale com a locadora.'; end if;
+ update public.contrato_links set status='cancelado' where id=k.id;
+ update public.avisos set resolvido_em=now() where empresa_id=k.empresa_id and tipo='reserva_link' and resolvido_em is null and chave like 'reserva_link:'||k.id||':%';
+ insert into public.avisos(empresa_id,tipo,chave,nivel,titulo,mensagem,link,cliente_id,carro_id)
+ select k.empresa_id,'desistencia_link','desistencia_link:'||k.id,'info','Cliente desistiu da reserva',cl.nome_completo||' cancelou pelo link'||coalesce('. O carro '||c.placa||' foi liberado.','.'),'clientes.html',k.cliente_id,k.carro_id
+  from public.clientes cl left join public.carros c on c.id=k.carro_id where cl.id=k.cliente_id
+ on conflict(empresa_id,chave) do nothing;
+ return jsonb_build_object('situacao','desistiu');
+end $$;
+revoke all on function public.contrato_publico_desistir(text) from public;
+grant execute on function public.contrato_publico_desistir(text) to anon,authenticated;
+
 insert into public.sistema_migracoes(codigo) values('20261228_01_contrato_links') on conflict(codigo) do nothing;
 commit;

@@ -91,6 +91,13 @@ const root=path.resolve(__dirname,'..');
  await equipe();const l2=await q('select * from locacoes where id=$1',[await r('contrato_link_confirmar($1,$2,2500)',[E,maria.id])]);
  assert.deepEqual([l2.valor_caucao_pago,l2.saldo_caucao,l2.numero_parcelas_caucao,l2.valor_parcela_caucao].map(Number),[2500,0,1,0]);
 
+ // O cliente desiste: libera o carro na hora, encerra o link e avisa a equipe. Depois de aberta a locação, só com a locadora.
+ await assert.rejects(()=>r('contrato_publico_desistir($1)',[maria.token]),/Fale com a locadora/);
+ const w=await r('contrato_link_criar($1,$2,90)',[E,id(1)]),w2=await r('contrato_link_criar($1,$2,90)',[E,id(2)]);await reservar(w.token,id(12),'integral');
+ assert.ok(!(await abrir(w2.token)).carros.some(c=>c.id===id(12)));assert.deepEqual(await r('contrato_publico_desistir($1)',[w.token]),{situacao:'desistiu'});
+ assert.ok((await abrir(w2.token)).carros.some(c=>c.id===id(12)),'carro liberado na hora');assert.equal((await abrir(w.token)).situacao,'invalido');
+ const ds=(await db.query('select tipo,mensagem from avisos where resolvido_em is null')).rows;assert.equal(ds.length,1);assert.match(ds[0].mensagem,/MARIA DE SOUZA cancelou pelo link. O carro GOL1A12 foi liberado/);
+
  // Cancelar, vencer e inativar fecham o link.
  const x=await r('contrato_link_criar($1,$2,30)',[E,id(1)]);await r('contrato_link_cancelar($1,$2)',[E,x.id]);assert.equal((await abrir(x.token)).situacao,'invalido');
  const y=await r('contrato_link_criar($1,$2,30)',[E,id(1)]);await db.query("update contrato_links set expira_em=now()-interval '1 second' where id=$1",[y.id]);assert.equal((await abrir(y.token)).situacao,'vencido');
@@ -99,7 +106,7 @@ const root=path.resolve(__dirname,'..');
 
  // Permissões: sem login só abre, reserva e troca; as tabelas ficam fechadas.
  const f=(await db.query("select p.oid::regprocedure::text f,has_function_privilege('anon',p.oid,'execute') ok from pg_proc p where proname like 'contrato\\_%' order by 1")).rows.filter(v=>v.ok).map(v=>v.f.split('(')[0]).sort();
- assert.deepEqual(f,['contrato_publico_abrir','contrato_publico_reservar','contrato_publico_trocar']);
+ assert.deepEqual(f,['contrato_publico_abrir','contrato_publico_desistir','contrato_publico_reservar','contrato_publico_trocar']);
  assert.deepEqual(await q("select has_table_privilege('anon','contrato_links','select') a,has_table_privilege('authenticated','contrato_links','select') b,has_table_privilege('anon','caucao_opcoes','select') c"),{a:false,b:false,c:false});
  console.log('PASS sql: link de contrato (só aprovado, só carro livre, valores fecham, 8 horas, disputa, troca, confirmação e permissões).');
 })().catch(e=>{console.error(e);process.exit(1);});

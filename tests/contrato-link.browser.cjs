@@ -10,6 +10,7 @@ export function createClient(){const w=window;w.chamadas=[];return {rpc:async(n,
  if(n==='contrato_publico_abrir')return {data:a.p_token==='${T}'?atual:{situacao:'invalido'},error:null};
  if(n==='contrato_publico_reservar'){if(q.has('perdeu'))return {data:null,error:{message:'Este carro acabou de ser reservado. Escolha outro.'}};const c=carros.find(x=>x.id===a.p_carro);atual={...base,situacao:'reservado',pode_trocar:true,reservado_ate:'2027-01-05T01:30:00Z',carro:c,diaria:c.diaria,caucao:c.caucao,opcao:c.opcoes.find(o=>o.id===a.p_opcao)};return {data:atual,error:null};}
  if(n==='contrato_publico_trocar'){atual=aberto();return {data:atual,error:null};}
+ if(n==='contrato_publico_desistir')return {data:{situacao:'desistiu'},error:null};
  if(n==='contrato_link_criar')return {data:{id:'k9',token:'${T}'},error:null};
  if(n==='contrato_link_confirmar')return {data:'loc-1',error:null};
  if(n==='contrato_links_listar')return {data:[{id:'k1',nome:'MARIA DE SOUZA',telefone:'92993334444',situacao:'reservado',reservado_ate:'2027-01-05T01:30:00Z',placa:'GOL1A11',carro:'VW GOL 1.0L MC4 2021 PRETA',diaria:145,caucao:2500,entrada:500,parcela:65,parcelas:31,ultima:50,prazo_dias:180},{id:'k2',nome:'PEDRO LIMA',telefone:null,situacao:'reserva_vencida',reservado_ate:'2026-12-27T18:00:00Z',placa:'TER1A13',carro:'VW TERA',diaria:210,caucao:5000,entrada:1500,parcela:25,parcelas:140,ultima:25,prazo_dias:90},{id:'k3',nome:'ANA',situacao:'aberto',prazo_dias:90}],error:null};
@@ -41,7 +42,9 @@ export function createClient(){const w=window;w.chamadas=[];return {rpc:async(n,
   assert.deepEqual((await page.evaluate(()=>window.chamadas)).find(c=>c.n==='contrato_publico_reservar').a,{p_token:T,p_carro:'c3',p_opcao:'o1500',p_diaria:210,p_caucao:5000});
   assert.match(decodeURIComponent(await page.locator('a.cp-whatsapp').getAttribute('href')),/^https:\/\/wa\.me\/5592981112222\?text=Olá! Reservei o VW TERA MPI/);
   await page.screenshot({path:path.join(qa,'contrato-link-reservado.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'sem rolagem lateral');
-  const t=page.locator('.cl-trocar');await t.click();assert.equal(await page.locator('#cl-reserva').isVisible(),true,'pede confirmação');await t.click();await page.locator('#cl-form').waitFor();assert.deepEqual(page.erros,[]);
+  const t=page.locator('.cl-trocar').first();await t.click();assert.equal(await page.locator('#cl-reserva').isVisible(),true,'pede confirmação');await t.click();await page.locator('#cl-form').waitFor();assert.deepEqual(page.erros,[]);
+  // Desistir pede confirmação e termina o link.
+  await page.getByText('GOL 1.0L MC4').click();await page.getByText('Caução integral').click();await enviar.click();const d=page.locator('.cl-desistir');await d.click();assert.equal(await page.locator('#cl-reserva').isVisible(),true);await d.click();await page.getByText('Reserva cancelada').waitFor();assert.deepEqual(page.erros,[]);
   // Outro cliente reservou primeiro.
   page=await nova();await page.goto(url('?perdeu'));await page.getByText('GOL 1.0L MC4').click();await page.getByText('Caução integral').click();await page.locator('button[type=submit]').click();await page.getByText('acabou de ser reservado').waitFor();assert.equal(await page.locator('#cl-passo-caucao').isVisible(),false,'escolhe de novo');
 

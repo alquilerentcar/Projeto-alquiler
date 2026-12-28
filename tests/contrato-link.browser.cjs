@@ -51,6 +51,7 @@ export function createClient(){const w=window;w.chamadas=[];return {rpc:async(n,
   await page.screenshot({path:path.join(qa,'contrato-links-equipe.png')});
   await page.getByText('Entrada recebida: abrir locação').first().click();await page.waitForFunction(()=>window.aberta==='loc-1');assert.match(page.pergunta,/R\$ 500,00 de MARIA DE SOUZA/);
   await page.evaluate(()=>window.links.gerar({id:'cli1',nome_completo:'MARIA DE SOUZA',contato_1_numero:'92993334444'}));await page.getByRole('button',{name:'Gerar link de contrato'}).click();await page.getByText('Link criado').waitFor();
+  assert.equal((await page.evaluate(()=>window.chamadas)).find(c=>c.n==='contrato_link_criar').a.p_dias,90,'padrão de 90 dias');
   assert.equal(await page.getByLabel('Link de contrato',{exact:true}).inputValue(),'https://qa.test/contrato-link#c='+T);assert.match(decodeURIComponent(await page.getByText('Enviar no WhatsApp').getAttribute('href')),/5592993334444\?text=Olá, MARIA!/);
   await page.screenshot({path:path.join(qa,'contrato-link-gerar.png')});assert.deepEqual(page.erros,[]);
   console.log('PASS browser: link de contrato (escolha, contas, reserva, troca, disputa, aviso no WhatsApp e painel da equipe).');

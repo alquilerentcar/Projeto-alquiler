@@ -14,7 +14,7 @@ export function montarLinksContrato({supabase,company,host,notify,abrirLocacao=i
   const head=el('div',null,'dialog-header'),body=el('div',null,'dialog-body'),foot=el('div',null,'dialog-footer'),erro=el('p',null,'cadastro-link-erro'),res=el('div');
   erro.setAttribute('role','alert');
   const fechar=el('button',aprovado?'Agora não':'Fechar','btn btn-quiet'),ok=el('button','Gerar link de contrato','btn btn-primary');fechar.type=ok.type='button';fechar.onclick=()=>dlg.close();
-  const campoDias=el('label'),dias=el('input');dias.type='number';dias.min='1';dias.max='730';dias.step='1';dias.value='180';campoDias.append(el('span','Tempo de contrato (dias)'),dias);
+  const campoDias=el('label'),dias=el('input');dias.type='number';dias.min='1';dias.max='730';dias.step='1';dias.value='90';campoDias.append(el('span','Tempo de contrato (dias)'),dias);
   const grade=el('div',null,'form-grid');grade.append(campoDias);head.append(el('h2','Link de contrato'));
   body.append(el('strong',cliente.nome_completo),el('p','O locatário vê os carros livres, escolhe um e a forma de pagar a caução. O carro fica reservado por 8 horas. O link vale 7 dias; gerar outro cancela o anterior.','section-note'),grade,erro,res);
   foot.append(fechar,ok);dlg.append(head,body,foot);

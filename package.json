@@ -16,8 +16,9 @@
     "test:melhorias": "node --test tests/melhorias-20261203.test.mjs && node tests/melhorias-vinculo.sql.cjs && node --test tests/infracoes.test.mjs && node tests/infracoes.sql.cjs && node tests/infracoes.browser.cjs",
     "test:oficina": "node --test tests/oficina.test.mjs tests/oficina-nfe-orcamento.test.mjs && node tests/oficina.sql.cjs && node tests/oficina-acessos.sql.cjs && node tests/oficina.browser.cjs",
     "check:migracoes": "node scripts/verificar-migracoes.cjs",
-    "verificar": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:payments && npm run test:contas-receber && npm run test:http && node tests/whatsapp-servidor.test.cjs",
-    "verificar:ci": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:payments && node --test tests/contas-receber.test.mjs && node tests/contas-receber.browser.cjs && npm run test:http && node tests/whatsapp-servidor.test.cjs",
+    "verificar": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:contrato-link && npm run test:payments && npm run test:contas-receber && npm run test:http && node tests/whatsapp-servidor.test.cjs",
+    "verificar:ci": "npm run check:migracoes && npm run check:runtime && npm run test:melhorias && npm run test:oficina && npm run test:locacao && npm run test:contrato-link && npm run test:payments && node --test tests/contas-receber.test.mjs && node tests/contas-receber.browser.cjs && npm run test:http && node tests/whatsapp-servidor.test.cjs",
+    "test:contrato-link": "node tests/contrato-links.sql.cjs && node tests/contrato-link.browser.cjs",
     "test:dashboard": "node --test tests/dashboard-graficos.test.cjs && node tests/dashboard-graficos.browser.cjs"
   },
   "devDependencies": {

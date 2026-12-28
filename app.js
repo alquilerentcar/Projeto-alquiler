@@ -4,8 +4,8 @@ import {bindClientFields} from './cadastro-fields.mjs?v=20261202-cpf';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261227-locacao';
-import {montarConvites} from './cadastro-convites.mjs?v=20261202-fixo';
-import {montarLinksContrato} from './contrato-links.mjs?v=20261228';
+import {montarConvites} from './cadastro-convites.mjs?v=20261228';
+import {montarLinksContrato} from './contrato-links.mjs?v=20261228b';
 import {montarNacionalidade} from './nacionalidade.mjs?v=20261205';
 import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204c';
 
@@ -346,10 +346,8 @@ async function init() {
       $("#dialog-title").textContent = "Conferir cadastro do link";
       form.querySelector(".dialog-body")?.prepend(convites.painelDocs(c));
     } });
-  // Link de contrato: o locatário aprovado escolhe o carro e a caução; a reserva chega aqui.
-  const reservaHost = document.createElement("section"); reservaHost.className = "panel cadastro-convites"; reservaHost.hidden = true;
-  conviteHost.before(reservaHost);
-  linksContrato = montarLinksContrato({ supabase, company: window.alquilerContext.company, host: reservaHost, notify });
+  // Link de contrato: o locatário aprovado escolhe o carro e a caução; a reserva chega em Locações.
+  linksContrato = montarLinksContrato({ supabase, company: window.alquilerContext.company, notify });
   const draftText = sessionStorage.getItem('alquiler-assistente-rascunho-cliente:' + window.alquilerContext.company.id);
   if (draftText) {
     sessionStorage.removeItem('alquiler-assistente-rascunho-cliente:' + window.alquilerContext.company.id);

@@ -26,6 +26,7 @@ const root=path.resolve(__dirname,'..');
  create function cadastro_hash(p_token text) returns text language sql immutable set search_path='' as $$ select encode(sha256(convert_to(coalesce(p_token,''),'UTF8')),'hex') $$;
  create function acesso_modulo(p uuid,m text) returns boolean language sql stable as $$select auth.uid()='${U}'::uuid and p='${E}'::uuid and m='locacao'$$;`);
  for(let i=0;i<2;i++)await db.exec(fs.readFileSync(root+'/sql/20261228_01_contrato_links.sql','utf8')); // roda duas vezes
+ for(let i=0;i<2;i++)await db.exec(fs.readFileSync(root+'/sql/20261228_02_contrato_links_em_locacoes.sql','utf8'));
  const q=async(s,p)=>(await db.query(s,p)).rows[0],r=async(s,p)=>(await q('select '+s+' r',p)).r;
  const equipe=()=>db.exec(`set test.uid='${U}'`),publico=()=>db.exec("set test.uid=''");
  const abrir=t=>r('contrato_publico_abrir($1)',[t]),reservar=(t,c,o,d=145,k=2500)=>r('contrato_publico_reservar($1,$2,$3,$4,$5)',[t,c,o,d,k]);
@@ -61,8 +62,8 @@ const root=path.resolve(__dirname,'..');
  await assert.rejects(()=>reservar(maria.token,id(12),'integral'),/já tem um carro/);
  await assert.rejects(()=>reservar(pedro.token,id(11),'integral'),/acabou de ser reservado/);
  assert.equal((await abrir(pedro.token)).carros.find(c=>c.modelo==='GOL').id,id(12),'sobra o outro GOL');
- const av=await q("select * from avisos where resolvido_em is null");assert.match(av.mensagem,/MARIA DE SOUZA reservou GOL PRETA até .*R\$ 500,00/);
- await assert.rejects(()=>db.query("insert into locacoes(empresa_id,cliente_id,carro_id,status) values($1,$2,$3,'Reservada')",[E,id(2),id(11)]),/reservado pelo link de contrato para MARIA/);
+ const av=await q("select * from avisos where resolvido_em is null");assert.equal(av.link,'locacoes.html');assert.match(av.mensagem,/MARIA DE SOUZA reservou GOL PRETA até .*R\$ 500,00/);
+ await assert.rejects(()=>db.query("insert into locacoes(empresa_id,cliente_id,carro_id,status) values($1,$2,$3,'Reservada')",[E,id(2),id(11)]),/reservado pelo link de contrato para MARIA.*em Locações/);
  await assert.rejects(()=>r('contrato_link_confirmar($1,$2,500)',[E,maria.id]),/Sem permissão/);
  await equipe();await assert.rejects(()=>r('contrato_link_criar($1,$2,180)',[E,id(1)]),/já tem um carro reservado/);
 

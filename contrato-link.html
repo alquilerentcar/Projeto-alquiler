@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><script>if(/(^|\.)(alquilerentcar\.com|vercel\.app)$/.test(location.hostname)){var m=document.createElement('script');m.type='importmap';m.textContent='{"imports":{"https://esm.sh/@supabase/supabase-js@2":"/vendor/supabase-js-2.121.0.js"}}';document.head.appendChild(m);}</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="icon" href="/favicon.svg?v=20261021" type="image/svg+xml"><meta name="theme-color" content="#1d3fa8"><title>Escolha seu carro</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ui-theme.css?v=20261006-entradas"><link rel="stylesheet" href="/cadastro-publico.css?v=20261209-whats"><link rel="stylesheet" href="/contrato-link.css?v=20261228"></head>
+<body class="interface-v2 cadastro-publico">
+<main class="cp-main">
+ <header class="cp-topo"><div class="cp-marca" id="cl-empresa">Escolha seu carro</div><p class="cp-sub" id="cl-sub" role="status">Carregando…</p></header>
+ <section id="cl-aviso" class="cp-cartao cp-ok" hidden></section>
+ <form id="cl-form" class="cp-cartao" hidden>
+  <p id="cl-nota" class="cl-nota" hidden></p>
+  <fieldset class="cl-grupo"><legend>1. Escolha o carro</legend><div id="cl-carros" class="cl-lista"></div></fieldset>
+  <fieldset class="cl-grupo" id="cl-passo-caucao" hidden><legend>2. Como quer pagar a caução</legend><div id="cl-opcoes" class="cl-lista"></div></fieldset>
+  <section id="cl-passo-resumo" hidden><h2>3. Confira e reserve</h2><dl id="cl-resumo" class="cl-resumo"></dl>
+   <p class="cp-nota cl-prazo">O carro fica reservado por 8 horas. Venha à locadora com a CNH e pague a entrada dentro desse prazo; depois disso ele volta para a lista. O contrato é assinado na retirada.</p></section>
+  <p id="cl-erro" class="cp-erro" role="alert"></p>
+  <button class="btn btn-primary cp-enviar" type="submit" disabled>Reservar por 8 horas</button>
+ </form>
+ <section id="cl-reserva" class="cp-cartao" hidden></section>
+</main>
+<script type="module" src="/contrato-link.mjs?v=20261228"></script>
+</body></html>

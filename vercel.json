@@ -217,7 +217,7 @@
       ]
     },
     {
-      "source": "/(forge\\.min\\.js|pdfjs/(.*)|app-192\\.png|app-512\\.png|grupo-alquiler-logo\\.png|favicon\\.svg)",
+      "source": "/(forge\\.min\\.js|pdfjs/.*|app-192\\.png|app-512\\.png|grupo-alquiler-logo\\.png|favicon\\.svg)",
       "headers": [
         {
           "key": "Cache-Control",

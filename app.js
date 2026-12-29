@@ -4,7 +4,8 @@ import {bindClientFields} from './cadastro-fields.mjs?v=20261202-cpf';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261227-locacao';
-import {montarConvites} from './cadastro-convites.mjs?v=20261202-fixo';
+import {montarConvites} from './cadastro-convites.mjs?v=20261228';
+import {montarLinksContrato} from './contrato-links.mjs?v=20261229';
 import {montarNacionalidade} from './nacionalidade.mjs?v=20261205';
 import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204c';
 
@@ -21,7 +22,7 @@ bindLogout(supabase);
 
 const $ = (selector) => document.querySelector(selector);
 const state = { clients: [], editing: null, loading: false, convite: null };
-let convites = null;
+let convites = null, linksContrato = null;
 const fields = [
   "tipo_pessoa", "nome_completo", "nome_fantasia", "cpf", "cnpj",
   "data_nascimento", "rg", "cnh", "nacionalidade", "profissao", "inscricao_estadual", "estado_civil", "email",
@@ -142,7 +143,8 @@ const grade = tabelaPadrao({
     const historyLink = textNode("a", "Histórico", "btn btn-quiet"); historyLink.href = "/historico?cliente=" + encodeURIComponent(client.id);
     const profile = textNode("a", "Documentos e débitos", "btn btn-quiet"); profile.href = "/locatario?cliente=" + encodeURIComponent(client.id);
     const retire = textNode("button", isActive(client) ? "Retirar" : "Reativar", "btn btn-quiet" + (isActive(client) ? " danger" : "")); retire.type = "button"; retire.addEventListener("click", () => changeStatus(client));
-    return [edit, historyLink, profile, retire];
+    const contrato = textNode("button", "Link de contrato", "btn btn-quiet"); contrato.type = "button"; contrato.addEventListener("click", () => linksContrato?.gerar(client));
+    return isActive(client) ? [edit, contrato, historyLink, profile, retire] : [edit, historyLink, profile, retire];
   },
 });
 $("#clients-table").append(grade.el);
@@ -276,6 +278,7 @@ async function saveClient(event) {
     $("#client-dialog").close();
     notify(convite ? "Cadastro do link aprovado: locatário adicionado." : wasNew ? "Cliente adicionado." : "Cliente atualizado.");
     await loadClients();
+    if (convite) linksContrato?.gerar(result.data, { aprovado: true });
   } catch (error) {
     notify(errorText(error), true);
   } finally {
@@ -343,6 +346,8 @@ async function init() {
       $("#dialog-title").textContent = "Conferir cadastro do link";
       form.querySelector(".dialog-body")?.prepend(convites.painelDocs(c));
     } });
+  // Link de contrato: o locatário aprovado escolhe o carro e a caução; a reserva chega em Locações.
+  linksContrato = montarLinksContrato({ supabase, company: window.alquilerContext.company, notify });
   const draftText = sessionStorage.getItem('alquiler-assistente-rascunho-cliente:' + window.alquilerContext.company.id);
   if (draftText) {
     sessionStorage.removeItem('alquiler-assistente-rascunho-cliente:' + window.alquilerContext.company.id);

@@ -1,0 +1,27 @@
+/* Link de contrato: escolha do carro e da caução pelo locatário (celular, sem login). */
+.cl-grupo{border:0;padding:0;margin:0 0 22px;min-width:0}
+.cl-grupo legend{font-size:16px;font-weight:700;color:#17243b;padding:0;margin:0 0 10px}
+.cl-lista{display:grid;gap:8px}
+/* Seletor mais forte que a regra geral de label com rádio do ui-theme.css. */
+body.cadastro-publico .cl-lista .cl-item:has(>input[type=radio]){display:grid;align-items:center;gap:4px 12px}
+.cl-item{position:relative;grid-template-columns:22px minmax(0,1fr) auto;padding:14px;border:1px solid #cfd6e2;border-radius:12px;background:#fff;cursor:pointer}
+.cl-item input{width:20px;height:20px;margin:0;accent-color:#1d3fa8}
+.cl-item:has(input:checked){border-color:#1d3fa8;background:#f2f5fd;box-shadow:inset 0 0 0 1px #1d3fa8}
+.cl-item:has(input:focus-visible){outline:3px solid #9db2ee;outline-offset:2px}
+.cl-texto{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cl-texto strong{font-size:15px;color:#17243b}
+.cl-texto span{font-size:13px;color:#5b6577;line-height:1.4}
+.cl-preco{text-align:right;font-size:15px;font-weight:700;color:#17243b;white-space:nowrap}
+.cl-preco small{display:block;font-size:12px;font-weight:500;color:#5b6577}
+.cl-resumo{margin:0 0 12px}
+.cl-resumo div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e8ecf3;font-size:14px}
+.cl-resumo dt{color:#5b6577;flex:0 0 40%}
+.cl-resumo dd{margin:0;text-align:right;font-weight:600;color:#17243b}
+.cl-prazo{margin:12px 0 0;line-height:1.5}
+.cl-nota{margin:0 0 18px;padding:12px 14px;border:1px solid #f0b35a;border-radius:12px;background:#fffaf2;color:#6b4a10;font-size:14px;line-height:1.45}
+#cl-form .cp-enviar:disabled{opacity:.5;cursor:not-allowed}
+#cl-reserva h2{font-size:20px;margin:0 0 4px}
+.cl-ate{font-size:15px;color:#46536a;margin:0 0 14px;line-height:1.45}
+.cl-trocar{display:block;width:100%;margin-top:12px}
+@media(max-width:560px){.cl-item{grid-template-columns:22px minmax(0,1fr)}.cl-preco{grid-column:2;text-align:left}.cl-preco small{display:inline;margin-left:4px}.cl-resumo dt{flex-basis:36%}}
+.cl-desistir{color:#b42318!important}

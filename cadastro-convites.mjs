@@ -22,7 +22,7 @@ const CSS=`.cadastro-convites-lista{display:grid;gap:8px}
 .cadastro-link-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cadastro-link-erro{color:#b42318;font-weight:600;min-height:1em}
 .cadastro-convite-docs{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin:0 0 14px;border:1px solid #f0b35a;border-radius:12px;background:#fffaf2;font-size:13px}`;
-const estilo=()=>{if(document.getElementById('cadastro-convites-css'))return;const s=el('style');s.id='cadastro-convites-css';s.textContent=CSS;document.head.append(s);};
+export const estilo=()=>{if(document.getElementById('cadastro-convites-css'))return;const s=el('style');s.id='cadastro-convites-css';s.textContent=CSS;document.head.append(s);};
 export function montarConvites({supabase,company,host,botaoHost,notify,aprovar}){
  estilo();let itens=[];
  // Botão "Link de cadastro" ao lado de "Novo cliente".

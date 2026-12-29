@@ -52,7 +52,7 @@ export function createClient(){const w=window;w.chamadas=[];return {rpc:async(n,
   page=await nova({width:1280,height:800});page.on('dialog',d=>{page.pergunta=d.message();d.accept();});await page.goto('https://qa.test/equipe');await page.getByText('Reservas pelo link de contrato').waitFor();
   const h=await page.locator('#host').innerText();assert.match(h,/1 carro\(s\) reservado/);assert.match(h,/Reservado até 04\/01 às 21:30/);assert.match(h,/carro liberado/);assert.match(h,/ainda não escolheu/);
   await page.screenshot({path:path.join(qa,'contrato-links-equipe.png')});
-  await page.getByText('Cliente chegou: fazer vistoria').first().click();await page.waitForFunction(()=>window.aberta==='loc-1');assert.match(page.pergunta,/R\$ 500,00 de MARIA DE SOUZA/);
+  await page.getByRole('button',{name:'Fazer vistoria'}).first().click();await page.waitForFunction(()=>window.aberta==='loc-1');assert.match(page.pergunta,/R\$ 500,00 de MARIA DE SOUZA/);
   await page.locator('#contrato-link-button').click();const gera=page.getByRole('button',{name:'Gerar link de contrato'});await gera.click();await page.getByText('Escolha o locatário.').waitFor();
   assert.deepEqual(await page.getByLabel('Locatário',{exact:true}).locator('option').allInnerTexts(),['Selecione','MARIA DE SOUZA','PEDRO LIMA'],'só ativos');await page.getByLabel('Buscar locatário').fill('maria');await page.getByRole('button',{name:'Gerar link de contrato'}).click();await page.getByText('Link criado').waitFor();
   assert.equal((await page.evaluate(()=>window.chamadas)).find(c=>c.n==='contrato_link_criar').a.p_dias,90,'padrão de 90 dias');assert.equal((await page.evaluate(()=>window.chamadas)).find(c=>c.n==='contrato_link_criar').a.p_cliente,'cli1');

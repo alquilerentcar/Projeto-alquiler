@@ -49,7 +49,7 @@ export function montarLinksContrato({supabase,company,host=null,botaoHost=null,c
    const st={reservado:'Reservado até '+quando(k.reservado_ate),reserva_vencida:'Não veio até '+quando(k.reservado_ate)+' · carro liberado',aberto:'Link enviado · ainda não escolheu',vencido:'Link vencido'}[k.situacao];
    info.append(el('strong',k.nome),el('span',[k.telefone?formatPhone(k.telefone):'',st].filter(Boolean).join(' · '),'cadastro-convite-info'));
    if(reserva)info.append(el('span',[k.placa,k.carro].filter(Boolean).join(' · '),'cadastro-convite-info'),el('span',`${tituloOpcao(k)} · ${textoParcelas(k)} · ${reais(porDia(k.diaria,k))} por dia · ${k.prazo_dias} dias`,'cadastro-convite-info'));
-   if(reserva){const abrir=el('button','Cliente chegou: fazer vistoria','btn '+(k.situacao==='reservado'?'btn-primary':'btn-quiet'));abrir.type='button';
+   if(reserva){const abrir=el('button','Fazer vistoria','btn '+(k.situacao==='reservado'?'btn-primary':'btn-quiet'));abrir.type='button';
     abrir.onclick=async()=>{if(!await confirmar(`Confirma que recebeu ${reais(k.entrada)} de ${k.nome}? A locação do ${k.placa} será aberta no nome dele e você segue para a vistoria de saída.`))return;abrir.disabled=true;
      const {data,error}=await supabase.rpc('contrato_link_confirmar',{p_empresa:company.id,p_id:k.id,p_entrada:k.entrada});if(error){notify(error.message,true);return carregar();}abrirVistoria(data);};acoes.append(abrir);}
    const canc=el('button',k.situacao==='reservado'?'Cancelar reserva':'Cancelar link','btn btn-quiet');canc.type='button';

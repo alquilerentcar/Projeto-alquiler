@@ -10,3 +10,11 @@
 .inf-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px 4px}
 .inf-topo h2,.inf-topo p{margin:0;padding:0}
 @media(max-width:700px){.inf-abas{flex-wrap:nowrap;overflow-x:auto;padding-bottom:10px}}
+
+.inf-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 16px;margin:0 0 12px;border:1px solid var(--line,#d9dee7);border-radius:10px;background:var(--surface-2,#f5f7fb);position:sticky;top:8px;z-index:3}
+.inf-barra[hidden]{display:none}
+.inf-barra strong{margin-right:auto}
+.inf-marca{width:36px;text-align:center}
+.inf-marca input{width:18px;height:18px;cursor:pointer}
+.inf-lista{margin:0 0 4px;padding-left:18px;max-height:140px;overflow:auto;font-size:.92rem}
+.inf-previa{margin:6px 0 0;font-weight:600}

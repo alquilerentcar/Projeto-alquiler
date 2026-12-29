@@ -41,6 +41,10 @@ async function rodar({supabaseUrl,serviceKey,strategia=require('./strategia.cjs'
    const base=Math.max(0,Math.round((km-rodou)*10)/10);await rpc('trocas_km_base_servico',{p_carro:f.carro_id,p_em:f.em,p_km_rastreador:base});bases++;
    for(const t of dados.trocas)if(t.carro_id===f.carro_id&&t.feita_em===f.em&&t.km_rastreador==null)t.km_rastreador=base;
    const a=ancoras.get(f.carro_id);if(!a||Date.parse(f.em)>Date.parse(a.em))ancoras.set(f.carro_id,{km:f.km,km_rastreador:base,em:f.em});}catch{}}
+ // KM do rastreador de cada carro, guardado por dia (vale o último de cada dia) para consultar qualquer período.
+ const diaManaus=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Manaus',year:'numeric',month:'2-digit',day:'2-digit'}).format(agora),diario=[];
+ for(const c of carros.values()){const {km}=kmAgora(c.id);if(km!=null&&km>=0)diario.push({carro:c.id,dia:diaManaus,km_rastreador:km});}
+ if(diario.length)await rpc('km_diario_gravar_servico',{p_itens:diario}).catch(()=>{});
  let avisos=0,emails=0;const erros=[];
  for(const e of empresas){
   const itens=[];
@@ -55,6 +59,6 @@ async function rodar({supabaseUrl,serviceKey,strategia=require('./strategia.cjs'
   const para=escolhidos.length?escolhidos:(email.emailValido(e.email)?[e.email]:[]);const nome=e.nome_fantasia||e.razao_social||'Empresa';
   for(const destino of para){try{await email.enviar({para:destino,nome:destino,assunto:`Troca por KM: ${novos.map(n=>n.placa+' '+n.item.toLowerCase()).join(', ').slice(0,120)}`,html:htmlEmail(nome,novos),remetenteNome:nome});emails++;}catch(err){erros.push(destino+': '+err.message);}}
  }
- return {avisos,emails,bases,erros};}
+ return {avisos,emails,bases,erros,diario:diario.length};}
 
 module.exports={rodar,situacao,paraStrategia,AVISO_KM};

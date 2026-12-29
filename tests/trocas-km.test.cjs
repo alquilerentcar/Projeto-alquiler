@@ -17,6 +17,7 @@ const assert=require('node:assert/strict');const {rodar,situacao}=require('../tr
            {empresa_id:'e1',carro_id:'polo',item:'Pastilha de freio',feita_em:feita,km:125401,km_rastreador:null,intervalo_km:20000}],
    ultimas:[{carro_id:'polo',leitura_em:feita,km:125401,km_rastreador:null}],ancoras:[]});
   if(u.includes('rpc/trocas_km_base_servico'))return ok(2);
+  if(u.includes('rpc/km_diario_gravar_servico'))return ok(body.p_itens.length);
   if(u.includes('rpc/trocas_avisos_sincronizar')){sino=body;return ok(body.p_itens);}
   if(u.includes('empresas?'))return ok([{id:'e1',nome_fantasia:'ALQUILER',email:'frota@exemplo.test'}]);
   if(u.includes('rastreador_config?'))return ok([]);

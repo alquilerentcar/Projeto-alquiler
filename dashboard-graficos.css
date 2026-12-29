@@ -13,3 +13,7 @@
 .dg-alvo:hover{fill:rgba(29,111,216,.18)}
 .dg-legenda{margin:2px 0 0;font-size:12px;display:flex;gap:14px}.dg-l1{color:#1d6fd8}.dg-l2{color:#d9480f}
 @media(max-width:820px){.dg-grade-cards{grid-template-columns:1fr}}
+.dk-form{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.dk-form label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#5b6b7a}.dk-form select,.dk-form input{min-width:150px}
+.dk-grande{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.dk-grande strong{font-size:30px;line-height:1.1}.dk-grande span{color:#5b6b7a;font-size:13px}
+.dk-detalhe{margin:4px 0;font-size:13px;color:#33475b}.dk-aviso{margin:6px 0;padding:6px 10px;border-radius:8px;background:#fff7e6;border:1px solid #f1d49b;font-size:13px;color:#6b4a00}
+.dk-grafico{margin-top:10px;border:1px solid #e0e7f0;border-radius:10px;padding:8px 12px}.dk-grafico h3{margin:0;font-size:14px}

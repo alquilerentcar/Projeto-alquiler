@@ -1,5 +1,6 @@
 // RECRUTA: cadastrar carro pelo CRLV, abrir orçamento na Oficina pela mensagem do mecânico e registrar KM com data e hora.
 // Ele só prepara: a pessoa confere o formulário e clica para gravar.
+import {limparItensAgenda,prepararItens,chaveItem,resumoAgenda} from './assistente-agenda-core.mjs?v=20261227';
 import {carroPayload,camposVazios,limparItens,totalItens,acharServico,avisoTotal,brl,arred,soPlaca,lerKm,limparRegistrosKm,agoraManaus,conferirKm} from './assistente-cadastros-core.mjs?v=20261216';
 const RESPONSAVEIS=['Augusto','Leonardo','Marcos Paulo'];
 const EXT={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
@@ -15,6 +16,7 @@ export async function showCadastroAction({action,db,context,host,notify,userId})
  if(action?.tipo==='carro'){await carro({action,db,context,host,notify,userId});return true;}
  if(action?.tipo==='orcamento'){await orcamento({action,db,context,host,notify,userId});return true;}
  if(action?.tipo==='km'){await registrarKm({action,db,context,host,notify,userId});return true;}
+ if(action?.tipo==='agenda'){await registrarAgenda({action,db,context,notify,userId});return true;}
  return false;
 }
 
@@ -142,4 +144,29 @@ async function registrarKm({action,db,context,host,notify,userId}){
    if(ruins){status.textContent=ok.length+' registrado(s). '+ruins+' com problema: veja em vermelho.';return;}
    const msg='KM registrado: '+ok.map(l=>l.placa+' '+l.km.toLocaleString('pt-BR')+' km em '+l.data.split('-').reverse().join('/')+' às '+l.hora).join('; ')+'.';status.textContent=msg;save.textContent='Pronto';cancel.remove();notify(msg);
   }catch(err){status.textContent=err.message||'Não foi possível registrar.';}finally{busy=false;save.disabled=linhas.every(l=>l.fora||l.ok);}};
+}
+
+// ---------- Agenda: grava sozinho, sem pedir confirmação ----------
+// Pedido do dono: o RECRUTA lê o relatório, decide e registra. O que merece conferência aparece no aviso depois, não antes.
+export async function registrarAgenda({action,db,context,notify,userId}){
+ await conferirSessao(db,userId);
+ const itens=limparItensAgenda(action.itens,{hoje:agoraManaus().data});
+ if(!itens.length){notify('Não achei nenhum item com data para colocar na Agenda.');return;}
+ const car=await db.from('carros').select('placa,empresa_id').range(0,1999);
+ const frota=(car.data||[]).map(c=>({placa:String(c.placa||'').toUpperCase().replace(/[^A-Z0-9]/g,''),empresa_id:c.empresa_id}));
+ const prontos=prepararItens(itens,frota,context.company?.id);
+ const jaTem=new Set();
+ try{const datas=prontos.map(i=>i.data).sort();const r=await db.rpc('agenda_eventos',{p_de:datas[0],p_ate:datas[datas.length-1]});
+  for(const e of r.data?.eventos||[])if(e.item_id&&e.status!=='cancelado')jaTem.add(chaveItem({data:e.data,placa:e.placa,titulo:e.titulo}));}catch{}
+ const gravados=[],repetidos=[],erros=[];
+ for(const i of prontos){
+  if(jaTem.has(chaveItem(i))){repetidos.push(i);continue;}
+  try{
+   if(!i.empresa_id)throw Error('sem empresa');
+   const salvo=await rpc(db,'agenda_salvar',{p_id:null,p_dados:{empresa_id:i.empresa_id,data:i.data,hora:i.hora,tipo:i.tipo,titulo:i.titulo,descricao:i.descricao,placa:i.placa,responsavel:i.responsavel}});
+   if(i.status==='feito')await rpc(db,'agenda_status',{p_id:salvo.id,p_status:'feito'});
+   jaTem.add(chaveItem(i));gravados.push(i);
+  }catch(e){erros.push({titulo:i.titulo,motivo:String(e.message||e).slice(0,80)});}
+ }
+ notify(resumoAgenda({gravados,repetidos,erros}));
 }

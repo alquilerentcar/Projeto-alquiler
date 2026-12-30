@@ -1,7 +1,7 @@
 // Página do locatário aprovado (/contrato-link#c=CÓDIGO): vê os carros livres, escolhe a caução e reserva por 8 horas. Sem login.
 // O código fica depois do # (não vai para o servidor nos acessos). O banco confere o link, o carro e os valores.
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
-import {reais,quando,nomeCarro,detalheCarro,tituloOpcao,textoParcelas,porDia,resumo} from './contrato-link-core.mjs?v=20261228';
+import {reais,quando,nomeCarro,detalheCarro,tituloOpcao,textoParcelas,porDia,resumo} from './contrato-link-core.mjs?v=20261230';
 
 const db=createClient('https://xtelzwclrzzlsqjecscl.supabase.co','sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3',{auth:{persistSession:false,autoRefreshToken:false}});
 const $=s=>document.querySelector(s),form=$('#cl-form'),erro=$('#cl-erro'),botao=form.querySelector('button[type=submit]');
@@ -17,12 +17,12 @@ function tabela(dl,linhas){dl.replaceChildren(...linhas.map(([t,v])=>{const d=el
 
 function item(nome,valor,titulo,detalhe,preco,precoNota,aoEscolher){
  const l=el('label',null,'cl-item'),i=el('input'),t=el('span',null,'cl-texto'),p=el('span',preco,'cl-preco');i.type='radio';i.name=nome;i.value=valor;
- t.append(el('strong',titulo),el('span',detalhe));p.append(el('small',precoNota));i.addEventListener('change',aoEscolher);l.append(i,t,p);return l;}
+ t.append(el('strong',titulo),el('span',detalhe));if(preco)p.append(el('small',precoNota));else p.hidden=true;i.addEventListener('change',aoEscolher);l.append(i,t,p);return l;}
 
 function desenharCarros(){
  carro=opcao=null;botao.disabled=true;$('#cl-passo-caucao').hidden=$('#cl-passo-resumo').hidden=true;
  $('#cl-nota').hidden=!dados.reserva_perdida;$('#cl-nota').textContent='Sua reserva passou de 8 horas e o carro voltou para a lista. Você pode reservar de novo.';
- $('#cl-carros').replaceChildren(...dados.carros.map(c=>item('carro',c.id,nomeCarro(c),detalheCarro(c)+' · caução '+reais(c.caucao),reais(c.diaria),'por dia',()=>{carro=c;desenharOpcoes();})));}
+ $('#cl-carros').replaceChildren(...dados.carros.map(c=>item('carro',c.id,nomeCarro(c),detalheCarro(c),null,null,()=>{carro=c;desenharOpcoes();})));}
 function desenharOpcoes(){
  opcao=null;botao.disabled=true;erro.textContent='';$('#cl-passo-resumo').hidden=true;$('#cl-passo-caucao').hidden=false;
  $('#cl-opcoes').replaceChildren(...carro.opcoes.map(o=>item('opcao',o.id,tituloOpcao(o),textoParcelas(o),reais(porDia(carro.diaria,o)),Number(o.parcela)>0?'por dia, com a parcela':'por dia',()=>{
@@ -32,7 +32,7 @@ function desenharReserva(){
  const box=$('#cl-reserva'),dl=el('dl',null,'cl-resumo'),nome=nomeCarro(dados.carro);
  tabela(dl,[['Carro',nome+' · '+detalheCarro(dados.carro)],...resumo(dados.diaria,dados.caucao,dados.opcao,dados.prazo_dias)]);
  box.replaceChildren(el('h2','Carro reservado'),el('p','Venha até a locadora com a CNH antes de '+quando(dados.reservado_ate)+'. Depois desse horário o carro volta para a lista.','cl-ate'),dl);
- if(dados.whatsapp)box.append(botaoWhats('Avisar a locadora no WhatsApp',`Olá! Reservei o ${nome} pelo link. ${tituloOpcao(dados.opcao)}. Vou até aí antes de ${quando(dados.reservado_ate)}. Nome: ${dados.nome}`));
+ if(dados.whatsapp)box.append(botaoWhats('Avisar a locadora no WhatsApp',`Olá! Reservei o ${nome}, placa ${dados.carro.placa}, pelo link. ${tituloOpcao(dados.opcao)}. Vou até aí antes de ${quando(dados.reservado_ate)}. Nome: ${dados.nome}`));
  if(dados.pode_trocar){const t=el('button','Trocar de carro ou de caução','btn btn-quiet cl-trocar');t.type='button';
   t.onclick=async()=>{if(!t.dataset.certo){t.dataset.certo='1';t.textContent='Toque de novo para soltar este carro';return;}t.disabled=true;const {data,error}=await db.rpc('contrato_publico_trocar',{p_token:token});if(error)return abrir();receber(data);};box.append(t);}
  const d=el('button','Não quero mais: cancelar reserva','btn btn-quiet cl-trocar cl-desistir');d.type='button';

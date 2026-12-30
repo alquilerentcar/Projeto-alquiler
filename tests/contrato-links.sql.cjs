@@ -17,7 +17,7 @@ const root=path.resolve(__dirname,'..');
  ('${id(15)}','${E}','ATI1A15','VW','POLO ATIVA',2025,'PRETA',145,2500,'Disponível'),('${id(16)}','${E}','RES1A16','VW','POLO RESERVADA',2025,'PRETA',145,2500,'Disponível'),
  ('${id(17)}','${E}','PER1A17','VW','POLO PERIODO',2025,'PRETA',145,2500,'Disponível'),('${id(18)}','${E}','OCU1A18','VW','POLO OCUPACAO',2025,'PRETA',145,2500,'Disponível'),
  ('${id(19)}','${E}','SEM1A19','VW','SEM CAUCAO',2025,'PRETA',145,null,'Disponível'),('${id(20)}','${O}','OUT1A20','VW','DE OUTRA',2025,'PRETA',145,2500,'Disponível');
- create table locacoes(id uuid primary key default gen_random_uuid(),empresa_id uuid,cliente_id uuid,carro_id uuid,data_inicio timestamptz,data_fim timestamptz,prazo_dias int,valor_diaria numeric,status text,valor_caucao numeric,valor_caucao_pago numeric,saldo_caucao numeric,numero_parcelas_caucao int,valor_parcela_caucao numeric,observacoes text);
+ create table locacoes(id uuid primary key default gen_random_uuid(),empresa_id uuid,cliente_id uuid,carro_id uuid,data_inicio timestamptz,data_fim timestamptz,prazo_dias int,valor_diaria numeric,status text,valor_caucao numeric,valor_caucao_pago numeric,saldo_caucao numeric,numero_parcelas_caucao int,valor_parcela_caucao numeric,observacoes text,contrato_gerado_em timestamptz);
  insert into locacoes(empresa_id,cliente_id,carro_id,status) values('${E}','${id(2)}','${id(15)}','Ativa'),('${E}','${id(2)}','${id(16)}','Reservada'),('${E}','${id(2)}','${id(11)}','Encerrada'),('${E}','${id(2)}','${id(12)}','Cancelada');
  create table frota_periodos(carro_id uuid,fim timestamptz);insert into frota_periodos values('${id(17)}',null),('${id(11)}',now());
  create table frota_levantamento(carro_id uuid,ativo boolean);insert into frota_levantamento values('${id(18)}',true),('${id(11)}',false);
@@ -27,6 +27,8 @@ const root=path.resolve(__dirname,'..');
  create function acesso_modulo(p uuid,m text) returns boolean language sql stable as $$select auth.uid()='${U}'::uuid and p='${E}'::uuid and m='locacao'$$;`);
  for(let i=0;i<2;i++)await db.exec(fs.readFileSync(root+'/sql/20261228_01_contrato_links.sql','utf8')); // roda duas vezes
  for(let i=0;i<2;i++)await db.exec(fs.readFileSync(root+'/sql/20261228_02_contrato_links_em_locacoes.sql','utf8'));
+ for(let i=0;i<2;i++)await db.exec(fs.readFileSync(root+'/sql/20261230_01_contrato_link_carros.sql','utf8'));
+ await db.exec("insert into contrato_link_carros(carro_id,empresa_id) select id,empresa_id from carros");
  const q=async(s,p)=>(await db.query(s,p)).rows[0],r=async(s,p)=>(await q('select '+s+' r',p)).r;
  const equipe=()=>db.exec(`set test.uid='${U}'`),publico=()=>db.exec("set test.uid=''");
  const abrir=t=>r('contrato_publico_abrir($1)',[t]),reservar=(t,c,o,d=145,k=2500)=>r('contrato_publico_reservar($1,$2,$3,$4,$5)',[t,c,o,d,k]);
@@ -43,13 +45,25 @@ const root=path.resolve(__dirname,'..');
  assert.equal((await abrir(velho.token)).situacao,'invalido','gerar outro cancela o anterior');
  assert.deepEqual(await abrir('f'.repeat(64)),{situacao:'invalido'});assert.deepEqual(await abrir("' or 1=1"),{situacao:'invalido'});
 
- // Só carro livre, sem placa, iguais uma vez só.
+ // Só carro livre e da lista do link; mostra placa, modelo e ano.
  const a=await abrir(maria.token);assert.equal(a.situacao,'aberto');assert.equal(a.nome,'MARIA');assert.equal(a.whatsapp,'92981112222');
- assert.deepEqual(a.carros.map(c=>c.modelo),['GOL','TERA']);assert.doesNotMatch(JSON.stringify(a),/placa|1A1|SOUZA/);
- const [gol,tera]=a.carros,soma=(c,o)=>Number(o.entrada)+(o.parcelas?(o.parcelas-1)*Number(o.parcela)+Number(o.ultima):0);
+ assert.deepEqual(a.carros.map(c=>c.modelo),['GOL','GOL','TERA']);assert.deepEqual(Object.keys(a.carros[0]).sort(),['ano','caucao','diaria','id','modelo','opcoes','placa']);assert.equal(a.carros[0].placa,'GOL1A11');assert.doesNotMatch(JSON.stringify(a),/SOUZA/);
+ const [gol,,tera]=a.carros,soma=(c,o)=>Number(o.entrada)+(o.parcelas?(o.parcelas-1)*Number(o.parcela)+Number(o.ultima):0);
  assert.deepEqual(gol.opcoes.map(o=>[o.entrada,o.parcela,o.parcelas,o.ultima].map(Number)),[[2500,0,0,0],[500,65,31,50],[750,35,50,35],[1000,25,60,25]]);
  assert.deepEqual(tera.opcoes.map(o=>[o.entrada,o.parcela,o.parcelas,o.ultima].map(Number)),[[5000,0,0,0],[1500,25,140,25]]);
  for(const c of a.carros)for(const o of c.opcoes)assert.equal(soma(c,o),Number(c.caucao),'fecha no valor da caução');
+
+ // Rascunho vencido sem contrato não prende o carro; com contrato gerado ou ainda no prazo, prende.
+ const livre=()=>r('contrato_carro_livre($1,$2)',[E,id(16)]);
+ await db.query("update locacoes set data_fim=now()-interval '1 day' where carro_id=$1",[id(16)]);assert.equal(await livre(),true);
+ await db.query("update locacoes set contrato_gerado_em=now() where carro_id=$1",[id(16)]);assert.equal(await livre(),false);
+ await db.query("update locacoes set contrato_gerado_em=null,data_fim=now()+interval '1 day' where carro_id=$1",[id(16)]);assert.equal(await livre(),false);
+ // A equipe tira e põe carros no link.
+ await assert.rejects(()=>r('contrato_carro_marcar($1,$2,false)',[E,id(13)]),/Sem permissão/);await assert.rejects(()=>r('contrato_carros_listar($1)',[E]),/Sem permissão/);
+ await equipe();await r('contrato_carro_marcar($1,$2,false)',[E,id(13)]);await assert.rejects(()=>r('contrato_carro_marcar($1,$2,true)',[E,id(20)]),/não encontrado/);
+ const cl=Object.fromEntries((await r('contrato_carros_listar($1)',[E])).map(c=>[c.placa,c]));assert.equal(cl.TER1A13.no_link,false);assert.equal(cl.MAN1A14.motivo,'Manutenção');assert.equal(cl.ATI1A15.motivo,'Locação ativa');assert.equal(cl.RES1A16.motivo,'Rascunho de reserva em aberto');assert.equal(cl.GOL1A11.motivo,null);assert.ok(!cl.OUT1A20);
+ await publico();assert.ok(!(await abrir(maria.token)).carros.some(c=>c.placa==='TER1A13'));await assert.rejects(()=>reservar(maria.token,id(13),'integral',210,5000),/acabou de ser reservado/,'fora da lista não reserva');
+ await equipe();await r('contrato_carro_marcar($1,$2,true)',[E,id(13)]);await publico();
 
  // Não reserva carro ocupado, preço adulterado nem opção de outro carro.
  for(const n of [14,15,16,17,18,19,20])await assert.rejects(()=>reservar(maria.token,id(n),'integral'),/acabou de ser reservado/);

@@ -6,7 +6,7 @@ import {createOperationDialog} from './locacao-etapa-dialog.mjs';
 import {openQuickClose,closedMessage} from './locacao-encerrar.mjs';
 import {addContractDays,contractDays,matchesSearch,rentalSummary} from './locacao-rapida.mjs';
 import {bindVistoriadores} from './vistoriadores.mjs';
-import {montarLinksContrato} from './contrato-links.mjs?v=20261229';
+import {montarLinksContrato} from './contrato-links.mjs?v=20261230';
 import {setComputedValue} from './form-values.mjs';
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2"; import {requireAuth,bindLogout} from "./auth-guard.js";
 const db=createClient("https://xtelzwclrzzlsqjecscl.supabase.co","sb_publishable_37VAv7_GhtRLum-WVwMv0w_EiD0HqZ3"); const loginSession=await requireAuth(db); bindLogout(db); const loginEmail=String(loginSession?.user?.email||"").toLowerCase();

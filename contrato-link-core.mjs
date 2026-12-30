@@ -1,8 +1,8 @@
 // Contas e textos do link de contrato (página do locatário e lista da equipe). Os valores vêm sempre do banco.
 export const reais=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/\u00a0/g,' ');
 export const quando=v=>v?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Manaus',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(', ',' às '):'';
-export const nomeCarro=c=>[c?.marca,c?.modelo].filter(Boolean).join(' ');
-export const detalheCarro=c=>[c?.ano,c?.cor?String(c.cor).charAt(0)+String(c.cor).slice(1).toLocaleLowerCase('pt-BR'):''].filter(Boolean).join(' · ');
+export const nomeCarro=c=>String(c?.modelo||'Carro');
+export const detalheCarro=c=>[c?.ano,c?.placa?'Placa '+c.placa:''].filter(Boolean).join(' · ');
 export const tituloOpcao=o=>Number(o.parcela)>0?'Entrada de '+reais(o.entrada):'Caução integral de '+reais(o.entrada);
 // "31 parcelas diárias: 30 de R$ 65,00 e a última de R$ 50,00"
 export function textoParcelas(o){

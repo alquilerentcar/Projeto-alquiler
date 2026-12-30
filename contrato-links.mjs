@@ -4,7 +4,7 @@
 import {formatPhone,normalizePhone,validPhone} from './cadastro-core.mjs';
 import {estilo} from './cadastro-convites.mjs?v=20261228';
 import {matchesSearch} from './locacao-rapida.mjs';
-import {reais,quando,tituloOpcao,textoParcelas,porDia} from './contrato-link-core.mjs?v=20261228';
+import {reais,quando,tituloOpcao,textoParcelas,porDia} from './contrato-link-core.mjs?v=20261230';
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
 export const linkContrato=token=>location.origin+'/contrato-link#c='+token;
 export const mensagemContrato=(empresa,nome,link)=>`Olá, ${String(nome||'').trim().split(' ')[0]}! Seu cadastro na ${empresa} foi aprovado. Escolha seu carro e a forma de pagar a caução por este link (vale 7 dias): ${link}`;
@@ -12,7 +12,7 @@ const confirmar=t=>(window.bgConfirmar||window.confirm)(t);
 
 export function montarLinksContrato({supabase,company,host=null,botaoHost=null,clientes=()=>[],notify,abrirVistoria=id=>{location.href='/contrato.html?locacao='+encodeURIComponent(id);}}){
  estilo();
- if(botaoHost){const b=el('button','Link de contrato','btn btn-quiet');b.type='button';b.id='contrato-link-button';b.onclick=()=>gerar();const grupo=el('div',null,'cadastro-link-acoes');botaoHost.before(grupo);grupo.append(b,botaoHost);}
+ if(botaoHost){const b=el('button','Link de contrato','btn btn-quiet');b.type='button';b.id='contrato-link-button';b.onclick=()=>gerar();const grupo=el('div',null,'cadastro-link-acoes');botaoHost.before(grupo);const c=el('button','Carros do link','btn btn-quiet');c.type='button';c.id='contrato-carros-button';c.onclick=()=>carrosDoLink();grupo.append(c,b,botaoHost);}
  const dlg=el('dialog',null,'client-dialog cadastro-link-dialog');dlg.id='contrato-link-dialog';document.body.append(dlg);
 
  function gerar(cliente=null,{aprovado=false}={}){dlg.replaceChildren();
@@ -39,6 +39,20 @@ export function montarLinksContrato({supabase,company,host=null,botaoHost=null,c
     res.append(el('p','Link criado. Ele só aparece agora: copie e envie. A reserva vai aparecer em Locações.','section-note'),campo,acoes);campo.select();await carregar();}
    catch(e){erro.textContent=e.message||'Não foi possível gerar o link.';}finally{ok.disabled=false;}};
   dlg.showModal();}
+
+ // Quais carros o locatário vê no link. Marcou, vale na hora; carro ocupado ou em manutenção some sozinho e volta quando liberar.
+ async function carrosDoLink(){dlg.replaceChildren();const head=el('div',null,'dialog-header'),body=el('div',null,'dialog-body'),foot=el('div',null,'dialog-footer'),fechar=el('button','Fechar','btn btn-primary'),erro=el('p',null,'cadastro-link-erro'),busca=el('input'),conta=el('p','Carregando…','section-note'),lista=el('div',null,'contrato-carros-lista');
+  fechar.type='button';fechar.onclick=()=>dlg.close();erro.setAttribute('role','alert');busca.type='search';busca.placeholder='Buscar placa ou modelo';busca.setAttribute('aria-label','Buscar carro');const caixa=el('div',null,'form-grid'),rotulo=el('label',null,'wide');rotulo.append(el('span','Buscar'),busca);caixa.append(rotulo);
+  lista.style.cssText='display:grid;gap:2px;max-height:46vh;overflow:auto;margin-top:8px';
+  head.append(el('h2','Carros do link'));body.append(el('p','Marque os carros que o locatário pode escolher. Carro ocupado ou em manutenção não aparece, mesmo marcado, e volta sozinho quando liberar.','section-note'),caixa,conta,erro,lista);foot.append(fechar);dlg.append(head,body,foot);dlg.showModal();
+  const {data,error}=await supabase.rpc('contrato_carros_listar',{p_empresa:company.id});if(error){conta.textContent='';erro.textContent=error.message;return;}
+  const carros=[...data].sort((a,b)=>b.no_link-a.no_link);
+  const contar=()=>{const m=carros.filter(c=>c.no_link);conta.textContent=`${m.length} marcado(s) · ${m.filter(c=>c.livre).length} aparecendo agora para o locatário`;};
+  const ver=()=>lista.replaceChildren(...carros.filter(c=>matchesSearch([c.placa,c.modelo,c.ano].join(' '),busca.value)).map(c=>{const l=el('label',null,'contrato-carro'),i=el('input'),t=el('span');l.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #e8ecf3';i.type='checkbox';i.checked=c.no_link;i.style.cssText='width:18px;height:18px;flex:none';
+   t.append(el('strong',c.placa),` · ${c.modelo} · ${c.ano||''}`+(c.livre?'':` · ${c.motivo||'Ocupado'}`));
+   i.onchange=async()=>{i.disabled=true;erro.textContent='';const {error:e}=await supabase.rpc('contrato_carro_marcar',{p_empresa:company.id,p_carro:c.id,p_no_link:i.checked});i.disabled=false;if(e){i.checked=!i.checked;erro.textContent=e.message;return;}c.no_link=i.checked;contar();};
+   l.append(i,t);return l;}));
+  busca.oninput=ver;contar();ver();}
 
  async function carregar(){if(!host)return;const {data,error}=await supabase.rpc('contrato_links_listar',{p_empresa:company.id});if(error){host.hidden=true;console.error('Links de contrato:',error.message);return;}desenhar(data||[]);}
  function desenhar(itens){host.replaceChildren();host.hidden=!itens.length;if(!itens.length)return;

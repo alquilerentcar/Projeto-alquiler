@@ -5,7 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, bindLogout } from "./auth-guard.js";
 import {tabelaPadrao} from './tabela-padrao.mjs?v=20261227-locacao';
 import {montarConvites} from './cadastro-convites.mjs?v=20261228';
-import {montarLinksContrato} from './contrato-links.mjs?v=20261230';
+import {montarLinksContrato} from './contrato-links.mjs?v=20261230b';
 import {montarNacionalidade} from './nacionalidade.mjs?v=20261205';
 import {montarAppLocatario} from './app-locatario-equipe.mjs?v=20261204c';
 

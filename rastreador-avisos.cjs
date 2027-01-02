@@ -2,12 +2,29 @@
 // atualiza o sino de Notificações e manda um e-mail com a lista para quem foi escolhido (ou o e-mail da empresa).
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// E-mail em tabela simples (só estilo inline, funciona no Gmail e no Outlook): faixa de cabeçalho, resumo por tipo,
+// uma linha por carro com etiqueta colorida.
+const TIPOS_EMAIL={
+ locado_parado:{rotulo:'Locado e parado',cor:'#b91c1c',fundo:'#fee2e2',ordem:0},
+ locado_sem_sinal:{rotulo:'Sem sinal',cor:'#b45309',fundo:'#fef3c7',ordem:1},
+ manutencao_parada:{rotulo:'Parado na oficina',cor:'#1d4ed8',fundo:'#dbeafe',ordem:2}};
+const TIPO_PADRAO={rotulo:'Atenção',cor:'#475569',fundo:'#e2e8f0',ordem:9};
 function htmlEmail(empresa,itens,quando){
- const linhas=itens.map(i=>`<tr><td style="padding:10px 12px;border-bottom:1px solid #e5e9f0;font-weight:700;white-space:nowrap">${esc(i.placa)}</td><td style="padding:10px 12px;border-bottom:1px solid #e5e9f0">${esc(i.modelo||'')}</td><td style="padding:10px 12px;border-bottom:1px solid #e5e9f0">${esc(i.texto)}${i.quem?'<br><span style="color:#64748b;font-size:12px">'+esc(i.quem)+'</span>':''}</td><td style="padding:10px 12px;border-bottom:1px solid #e5e9f0;color:#b45309">${esc(i.dica)}</td></tr>`).join('');
- return `<div style="font-family:Segoe UI,Arial,sans-serif;color:#0f1a33;max-width:720px">
-<h2 style="margin:0 0 4px">Alertas dos rastreadores</h2><p style="margin:0 0 16px;color:#5b6680">${esc(empresa)} · ${esc(quando)} · ${itens.length} alerta(s)</p>
-<table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#f4f7fc;text-align:left"><th style="padding:10px 12px">Placa</th><th style="padding:10px 12px">Veículo</th><th style="padding:10px 12px">Alerta</th><th style="padding:10px 12px">O que fazer</th></tr></thead><tbody>${linhas}</tbody></table>
-<p style="margin-top:16px;font-size:13px;color:#5b6680">Veja o mapa e o trajeto em <b>Rastreadores</b> no sistema de gestão.</p></div>`;}
+ const info=i=>TIPOS_EMAIL[i.tipo]||TIPO_PADRAO;
+ const ord=[...itens].sort((x,y)=>info(x).ordem-info(y).ordem||String(x.placa).localeCompare(String(y.placa)));
+ const resumo=Object.entries(ord.reduce((m,i)=>{const t=info(i);m[t.rotulo]=m[t.rotulo]||{t,n:0};m[t.rotulo].n++;return m;},{}))
+  .map(([r,{t,n}])=>`<td style="padding:0 8px 0 0"><span style="display:inline-block;padding:6px 12px;border-radius:999px;background:${t.fundo};color:${t.cor};font-size:13px;font-weight:700">${n} · ${esc(r)}</span></td>`).join('');
+ const linhas=ord.map((i,k)=>{const t=info(i);
+  return `<tr style="background:${k%2?'#f8fafc':'#ffffff'}"><td style="padding:14px 12px;border-bottom:1px solid #e2e8f0;border-left:4px solid ${t.cor};white-space:nowrap"><div style="font-size:16px;font-weight:800;letter-spacing:.5px;color:#0f1a33">${esc(i.placa)}</div><div style="font-size:12px;color:#64748b">${esc(i.modelo||'')}</div></td>`
+  +`<td style="padding:14px 12px;border-bottom:1px solid #e2e8f0"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${t.fundo};color:${t.cor};font-size:12px;font-weight:700">${esc(t.rotulo)}</span><div style="margin-top:6px;font-size:14px;color:#0f1a33">${esc(i.texto)}</div>${i.quem?'<div style="margin-top:2px;font-size:12px;color:#64748b">Locatário: '+esc(i.quem)+'</div>':''}</td>`
+  +`<td style="padding:14px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#334155">${esc(i.dica)}</td></tr>`;}).join('');
+ return `<div style="background:#eef2f7;padding:20px 8px;font-family:Segoe UI,Arial,sans-serif">
+<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:12px;border-collapse:separate;overflow:hidden">
+<tr><td style="background:#0f2447;padding:20px 24px"><div style="font-size:12px;letter-spacing:1px;color:#9fb3d9;text-transform:uppercase">${esc(empresa)}</div><div style="font-size:22px;font-weight:800;color:#ffffff;margin-top:2px">Alertas dos rastreadores</div><div style="font-size:13px;color:#c7d4ee;margin-top:4px">${esc(quando)} · ${itens.length} alerta(s)</div></td></tr>
+<tr><td style="padding:16px 24px 8px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${resumo}</tr></table></td></tr>
+<tr><td style="padding:8px 16px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px"><thead><tr style="background:#f1f5f9;text-align:left"><th style="padding:10px 12px;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:.5px">Carro</th><th style="padding:10px 12px;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:.5px">Situação</th><th style="padding:10px 12px;font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:.5px">O que fazer</th></tr></thead><tbody>${linhas}</tbody></table></td></tr>
+<tr><td style="padding:8px 24px 24px;font-size:12px;color:#64748b">Veja o mapa e o trajeto de cada carro na tela Rastreadores do sistema.</td></tr>
+</table></div>`;}
 
 async function rodar({supabaseUrl,serviceKey,soEmpresa=null,strategia=require('./strategia.cjs'),email=require('./crlv-envio.cjs'),agora=new Date()}){
  if(!strategia.configurado())return {empresas:0,alertas:0,emails:0,motivo:'Strategia não ligada'};
